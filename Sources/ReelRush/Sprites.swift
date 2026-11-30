@@ -556,8 +556,12 @@ extension PropArt {
 }
 
 enum PropArt {
-    static func tree(_ k: TreeKind, variant: Int) -> SKTexture {
-        Tex.get("tree|\(k.rawValue)|\(variant)") {
+    /// The season the world is drawn in (trees and ground change colour).
+    static var season: Season = .spring
+
+    static func tree(_ k: TreeKind, variant: Int, snowy: Bool = false) -> SKTexture {
+        let season = snowy ? Season.winter : Self.season
+        return Tex.get("tree|\(k.rawValue)|\(variant)|\(season.rawValue)") {
             let v = Double(variant)
             switch k {
             case .oak:
@@ -566,7 +570,9 @@ enum PropArt {
                 b.rect(12, 2, 6, 11, PColor(0x7A4A26))
                 b.rect(16, 2, 2, 11, PColor(0x5A3418))
                 b.rect(11, 2, 1, 2, PColor(0x7A4A26)); b.rect(18, 2, 1, 2, PColor(0x5A3418))
-                let leaf = PColor(0x3E8A3A).shade(hrand(variant, 1) * 0.12 - 0.06)
+                let fallLeaf = [0xD8782A, 0xC8A02A, 0xB8442A, 0xE0A040][variant % 4] as UInt32
+                let leafBase: UInt32 = [Season.spring: 0x4A9A3E, .summer: 0x2E7A30, .fall: fallLeaf, .winter: 0xE4ECF2][season]!
+                let leaf = PColor(leafBase).shade(hrand(variant, 1) * 0.12 - 0.06)
                 b.ellipse(15, 24, 13, 10, leaf)
                 b.ellipse(8, 21, 7, 6, leaf)
                 b.ellipse(22, 21, 7, 6, leaf)
@@ -578,10 +584,16 @@ enum PropArt {
                     let x = 4 + Int(hrand(i, variant, 3) * 22), y = 16 + Int(hrand(i, variant, 4) * 16)
                     if b[x, y].a > 0 && b[x, y] != PColor(0x7A4A26) { b.set(x, y, leaf.shade(-0.3)) }
                 }
-                if hrand(variant, 9) < 0.3 {
-                    for i in 0..<4 { b.rect(6 + Int(hrand(i, variant, 5) * 18), 18 + Int(hrand(i, variant, 6) * 12), 2, 2, PColor(0xE84A3A)) }
+                if hrand(variant, 9) < 0.3 && season != .winter {
+                    // Spring blossom, summer and fall apples
+                    let c = season == .spring ? PColor(0xF8B8D0) : PColor(0xE84A3A)
+                    for i in 0..<4 { b.rect(6 + Int(hrand(i, variant, 5) * 18), 18 + Int(hrand(i, variant, 6) * 12), 2, 2, c) }
                 }
-                b.outline(PColor(0x1E3A1E))
+                if season == .winter {
+                    // Bare branches poking through the snow
+                    for i in 0..<5 { b.line(15, 14, 4 + i * 5, 20 + Int(hrand(i, variant, 7) * 10), PColor(0x6A4A2E)) }
+                }
+                b.outline(season == .winter ? PColor(0x4A5A6A) : PColor(0x1E3A1E))
                 return b
             case .pine:
                 let b = PixelBuffer(24, 40)
@@ -594,6 +606,11 @@ enum PropArt {
                     b.rect(Int(12 - hw) + 1, Int(y0), Int(hw * 2) - 2, 1, g.shade(-0.35))
                 }
                 if hrand(variant, 2) < 0.5 { b.set(9, 30, g.shade(0.3)); b.set(7, 20, g.shade(0.3)) }
+                if season == .winter {
+                    for (y0, hw) in [(7.0, 11.0), (17.0, 9.0), (26.0, 6.5)] {
+                        b.triangle((12 - hw * 0.55, y0 + 5), (12, y0 + 11), (12 + hw * 0.55, y0 + 5), PColor(0xF4F8FC))
+                    }
+                }
                 b.outline(PColor(0x14301E))
                 return b
             case .palm:
@@ -629,7 +646,7 @@ enum PropArt {
             case .bush:
                 let b = PixelBuffer(20, 16)
                 b.ellipse(10, 2, 7, 2, PColor(0x000000, 60))
-                let g = PColor(0x4A9A3E)
+                let g = PColor([Season.spring: 0x4A9A3E, .summer: 0x3A8A34, .fall: 0xA8882E, .winter: 0xDCE6EE][season]!)
                 b.ellipse(10, 8, 8, 6, g)
                 b.ellipse(6, 7, 5, 4, g); b.ellipse(14, 7, 5, 4, g)
                 for y in 0..<6 { for x in 0..<20 where b[x, y] == g { b[x, y] = g.shade(-0.25) } }
@@ -791,6 +808,29 @@ extension PropArt {
                 for i in 0..<6 { b.set(wx + i * 2, 12, [PColor(0xE84A6A), PColor(0xFFD23A), PColor(0xF0F0F0)][i % 3]) }
             }
             b.outline(PColor(0x2A1408))
+            return b
+        }
+    }
+
+    static func mailbox(flagUp: Bool) -> SKTexture {
+        Tex.get("mailbox|\(flagUp)") {
+            let b = PixelBuffer(14, 22)
+            b.rect(6, 0, 2, 12, PColor(0x7A4A26))
+            b.rect(1, 11, 12, 8, PColor(0x3A6AB8)); b.rect(1, 17, 12, 2, PColor(0x5A8AD8))
+            b.rect(2, 12, 2, 5, PColor(0x2A4A88))
+            if flagUp { b.rect(11, 14, 2, 8, PColor(0xC83A3A)); b.rect(12, 19, 2, 3, PColor(0xE84A4A)) }
+            else { b.rect(11, 13, 2, 3, PColor(0xC83A3A)) }
+            b.outline(PColor(0x14141A))
+            return b
+        }
+    }
+
+    static func crabPot(ready: Bool) -> SKTexture {
+        Tex.get("crabpot|\(ready)") {
+            let b = PixelBuffer(14, 14)
+            b.rect(1, 1, 12, 6, PColor(0x8A6A3A, 200)); for x in stride(from: 2, to: 13, by: 3) { b.rect(x, 1, 1, 6, PColor(0x5A5A64, 200)) }
+            b.ellipse(7, 10, 3.5, 3, ready ? PColor(0xFFD23A) : PColor(0xE84A3A)); b.rect(6, 12, 2, 2, PColor(0xF0F0F0))
+            b.outline(PColor(0x14141A))
             return b
         }
     }
@@ -1010,8 +1050,42 @@ enum GoodArt {
             case .dish:
                 b.ellipse(9, 6, 8, 3.5, PColor(0xF4F4F0)); b.ellipse(9, 6.5, 6, 2.5, PColor(0xD8D8D0))
                 b.ellipse(9, 9, 5, 3.5, a); b.ellipse(7, 10, 2, 1.5, c); b.ellipse(12, 9, 1.5, 1.5, c)
+            case .shellfish:
+                switch id {
+                case "shell.mussel":
+                    b.ellipse(9, 9, 4, 7, a); b.ellipse(9, 9, 2.5, 5.5, c); b.line(9, 3, 9, 15, a.shade(-0.3))
+                case "shell.shrimp":
+                    for i in 0..<6 { b.ellipse(4 + Double(i) * 2, 6 + sin(Double(i) * 0.7) * 4, 2.5, 2.2, i % 2 == 0 ? a : c) }
+                    b.line(15, 8, 17, 14, c)
+                case "shell.lobster", "shell.spiny", "shell.crayfish":
+                    b.ellipse(9, 8, 3, 6, a); b.ellipse(9, 3, 2.5, 2, c)
+                    b.ellipse(4, 14, 2.5, 2.5, a); b.ellipse(14, 14, 2.5, 2.5, a); b.line(7, 12, 5, 13, a); b.line(11, 12, 13, 13, a)
+                    b.line(8, 15, 6, 17, c); b.line(10, 15, 12, 17, c)
+                default:
+                    b.ellipse(9, 8, 6, 4.5, a); b.ellipse(9, 9, 4, 2.5, a.shade(0.15))
+                    b.ellipse(3, 12, 2, 2, c); b.ellipse(15, 12, 2, 2, c)
+                    for x in [4, 7, 11, 14] { b.line(x, 6, x - (x < 9 ? 2 : -2), 2, a.shade(-0.2)) }
+                    b.set(7, 11, PColor(0x14141A)); b.set(11, 11, PColor(0x14141A))
+                }
+            case .forage:
+                switch id {
+                case "forage.morel", "forage.chanterelle", "forage.porcini", "forage.velvetshank":
+                    b.rect(8, 2, 3, 7, c); b.ellipse(9.5, 11, 6, 4, a); b.ellipse(8, 12, 2, 1, a.shade(0.25))
+                case "forage.cockle", "forage.seaglass":
+                    b.ellipse(9, 8, 6, 5, a); for x in [6, 9, 12] { b.line(9, 4, x, 12, c) }
+                case "forage.coconut":
+                    b.ellipse(9, 9, 6.5, 6.5, a); b.set(7, 11, c); b.set(10, 11, c); b.set(9, 13, c)
+                case "forage.ramps", "forage.fiddlehead", "forage.dandelion", "forage.elderflower":
+                    b.line(9, 2, 9, 12, c, thick: 2); b.line(9, 6, 5, 11, c); b.line(9, 6, 13, 11, c); b.ellipse(9, 13, 4, 3, a)
+                default:
+                    for (x, y) in [(6.0, 7.0), (11, 7), (8.5, 11), (12, 11), (5, 11)] { b.ellipse(x, y, 2.6, 2.6, a) }
+                    b.line(9, 13, 9, 16, c, thick: 2)
+                }
             case .tool:
-                if id == "tool.welder" {
+                if id == "tool.crabpot" {
+                    b.rect(2, 2, 14, 10, a); for x in stride(from: 3, to: 16, by: 3) { b.rect(x, 2, 1, 10, c) }; b.rect(2, 7, 14, 1, c)
+                    b.ellipse(9, 14, 3, 2.5, PColor(0xE84A3A)); b.line(9, 12, 9, 11, c)
+                } else if id == "tool.welder" {
                     b.rect(2, 2, 14, 10, a); b.rect(4, 8, 4, 2, c); b.rect(10, 5, 4, 4, PColor(0x2A2A34)); b.line(14, 12, 16, 16, PColor(0x2A2A34))
                 } else {
                     b.polygon([(3, 4), (9, 10), (7, 12), (1, 6)], PColor(0x5A5A64)); b.rect(10, 3, 6, 3, a); b.set(9, 9, PColor(0xFFD23A)); b.set(11, 10, PColor(0xFF8A2A))
@@ -1085,8 +1159,10 @@ extension PropArt {
                 for wx in [9, 47] { b.rect(wx, 9, 12, 10, PColor(0x5A3418)); b.rect(wx + 1, 10, 10, 8, PColor(0x9AD8F2)); b.rect(wx + 6, 10, 1, 8, PColor(0x5A3418)) }
                 do {
                     let word = k == .cottageA ? "STYLE" : (k == .cottageB ? "FOOD" : "HOME")
-                    b.rect(22, 19, 24, 8, PColor(0x5A3418)); b.rect(23, 20, 22, 6, PColor(0xF2E8C8))
-                    b.blit(PixelFont.render(word, color: PColor(UInt32(roof)).shade(-0.2), shadow: nil, align: .left).crop(0, 1, 30, 7), 24, 19)
+                    let text = PixelFont.render(word, color: PColor(UInt32(roof)).shade(-0.2), shadow: nil, align: .left)
+                    let sw = text.w + 4
+                    b.rect(34 - sw / 2 - 1, 18, sw + 2, 10, PColor(0x5A3418)); b.rect(34 - sw / 2, 19, sw, 8, PColor(0xF2E8C8))
+                    b.blit(text, 34 - text.w / 2, 19)
                 }
                 b.outline(PColor(0x2A1408))
                 return b

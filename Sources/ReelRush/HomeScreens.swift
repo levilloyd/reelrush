@@ -113,7 +113,7 @@ final class HouseScene: BaseScene {
                 }
             }
             if let c = d.collide {
-                let action = d.id == "decor.tank" ? "FISH TANK: YOUR BIGGEST CATCHES" : (d.id == "decor.bookshelf" ? "SPACE: READ FISHING BOOKS" : nil)
+                let action = d.id == "decor.tank" ? "SPACE: LOOK IN THE FISH TANK" : (d.id == "decor.bookshelf" ? "SPACE: READ FISHING BOOKS" : nil)
                 furniture.append(Furniture(name: d.id, rect: c, action: action))
             }
         }
@@ -272,6 +272,8 @@ final class HouseScene: BaseScene {
             say("\(v.name.uppercased()): " + (fridgeFood < need * 2 ? "WE'RE LOW ON FOOD! WE NEED \(need) MEALS A DAY. STOCK THE FRIDGE PLEASE." : "WELCOME HOME, HONEY! THE FRIDGE IS NICELY STOCKED."))
         case "decor.bookshelf":
             Game.shared.presentScene(BookScene(size: Game.sceneSize))
+        case "decor.tank":
+            Game.shared.presentScene(AquariumScene(size: Game.sceneSize))
         case "_sleep_":
             Sound.play("Purr", volume: 0.3)
             fade.run(.sequence([
@@ -361,6 +363,7 @@ final class HouseScene: BaseScene {
             .run { [weak self] in
                 Game.shared.save.sleep()
                 Game.shared.save.persist()
+                Game.shared.mapScene.parkAtGarage = true  // the car is waiting at home in the morning
                 self?.updateLighting()
                 let s = Game.shared.save
                 var msg = "GOOD MORNING!\n\(GameCalendar.label(s.day)) · \(s.weather.name.uppercased())"

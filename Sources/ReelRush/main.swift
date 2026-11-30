@@ -158,6 +158,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) { if Game.shared.slotChosen { Game.shared.save.persist() } }
 }
 
+// `ReelRush --selftest` runs the rule checks in SelfTest.swift and exits.
+if CommandLine.arguments.contains("--selftest") { exit(runSelfTests()) }
+
 // `ReelRush --export-icon out.png` writes the app icon (used by build.sh).
 if let i = CommandLine.arguments.firstIndex(of: "--export-icon"), i + 1 < CommandLine.arguments.count {
     let img = makeAppIcon()

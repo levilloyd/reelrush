@@ -518,14 +518,24 @@ final class BookScene: BaseScene {
         let title = inkLabel("THE ANGLER'S GUIDE TO \(h.spotName.uppercased())", scale: 3)
         title.position = CGPoint(x: 0, y: 290)
         page.addChild(title)
-        let b = s.bonuses(habitat: h, onBoat: false)
-        let luck = s.rodStats(h).luck + b.luck
-        let chances = FishSpecies.chances(h, luck: luck, minutes: s.minutes, weather: s.weather, day: s.day, saltRod: s.hasSaltRod)
+        // Same luck the fishing game uses: rod (with its specialty), lure, bait, clothes, books, and the boat if you're on one.
+        let onBoat = Game.shared.mapScene.inBoat
+        let gear = s.bonuses(habitat: h, onBoat: onBoat)
+        let bookLuck = 0.01 * Double(s.booksRead.count) + (s.booksRead.contains(h.rawValue) ? 0.04 : 0)
+        let rod = s.rodStats(h)
+        let luck = rod.luck + gear.luck + (onBoat ? 0.04 : 0)
+        let chances = FishSpecies.chances(h, luck: luck, minutes: s.minutes, weather: s.weather, day: s.day, saltRod: s.hasSaltRod, depth: s.baitDepth)
         let act = FishSpecies.activity(h, minutes: s.minutes, weather: s.weather, day: s.day, saltRod: s.hasSaltRod)
-        let sub = inkLabel("RIGHT NOW (\(Clock.timeString(s.minutes)), \(s.weather.name.uppercased()), \(s.season.name.uppercased())): BITES \(FishSpecies.activityLabel(act).0)",
+        let sub = inkLabel("RIGHT NOW (\(Clock.timeString(s.minutes)), \(s.weather.name.uppercased()), \(s.season.name.uppercased()), \(FishSpecies.depthNames[s.baitDepth]) BAIT): BITES \(FishSpecies.activityLabel(act).0)",
                            scale: 2, color: PColor(0x7A5A3A))
         sub.position = CGPoint(x: 0, y: 258)
         page.addChild(sub)
+        func pct(_ v: Double) -> String { "+\(Int((v * 100).rounded()))%" }
+        let rodNote = rod.special == true ? " (SPECIALTY!)" : (rod.special == false ? " (OFF ITS WATERS)" : "")
+        let parts = "YOUR LUCK \(pct(luck)): ROD \(pct(rod.luck))\(rodNote) · LURE/BAIT/CLOTHES \(pct(gear.luck - bookLuck)) · BOOKS \(pct(bookLuck))" + (onBoat ? " · BOAT +4%" : "")
+        let breakdown = inkLabel(parts, scale: 1.5, color: PColor(0x2A64C8))
+        breakdown.position = CGPoint(x: 0, y: 236)
+        page.addChild(breakdown)
         for (i, (sp, p)) in chances.enumerated() {
             let y = 210 - CGFloat(i) * 56
             let icon = pixelSprite(FishPixel.texture(sp, length: 18), scale: 2)
@@ -535,7 +545,7 @@ final class BookScene: BaseScene {
             let n = inkLabel(caught || s.booksRead.contains(h.rawValue) ? sp.name.uppercased() : "???", scale: 2, color: sp.rarity.inkColor, align: .left)
             n.position = CGPoint(x: -300, y: y + 10)
             page.addChild(n)
-            let info = inkLabel("\(sp.rarity.name.uppercased()) · \(sp.feeding.label) · \(sp.seasonLabel)" + (sp.rainOnly ? " · RAIN" : ""), scale: 1.5, color: PColor(0x7A5A3A), align: .left)
+            let info = inkLabel("\(sp.rarity.name.uppercased()) · \(sp.feeding.label) · \(sp.seasonLabel) · \(FishSpecies.depthNames[sp.depth])" + (sp.rainOnly ? " · RAIN" : ""), scale: 1.5, color: PColor(0x7A5A3A), align: .left)
             info.position = CGPoint(x: -300, y: y - 10)
             page.addChild(info)
             let pct = inkLabel(String(format: "%.1f%%", p * 100), scale: 3, color: p > 0.2 ? PColor(0x2E8A2A) : (p > 0.03 ? .ink : PColor(0xC8281A)), align: .right)
@@ -547,7 +557,7 @@ final class BookScene: BaseScene {
             page.addChild(bar)
         }
         let read = s.booksRead.contains(h.rawValue)
-        let foot = inkLabel(read ? "YOU'VE STUDIED THIS BOOK: +4% LUCK HERE, PLUS A SMALL BONUS EVERYWHERE." : "READ IT TO LEARN ALL NAMES, +4% LUCK HERE AND A SMALL BONUS EVERYWHERE.",
+        let foot = inkLabel((read ? "STUDIED: +4% LUCK HERE, A LITTLE EVERYWHERE." : "READ IT: LEARN ALL NAMES, +4% LUCK HERE.") + " PERFECT CASTS & SCHOOLS ADD MORE.",
                             scale: 2, color: read ? PColor(0x2E8A2A) : PColor(0x9A6010))
         foot.position = CGPoint(x: 0, y: -296)
         page.addChild(foot)

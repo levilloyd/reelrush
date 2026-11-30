@@ -7,6 +7,9 @@ final class NPCNode: SKSpriteNode {
     var target: CGPoint
     var pause = 0.0
     var walk = 0.0
+    /// Street route to the current destination, and what part of the day it's for.
+    var path: [CGPoint] = []
+    var mode: TownLife.Mode?
     let bubble = PixelLabel("!", scale: 4, color: .gold)
 
     init(_ v: Villager, at p: CGPoint) {
@@ -19,10 +22,14 @@ final class NPCNode: SKSpriteNode {
         bubble.position = CGPoint(x: 0, y: 66)
         bubble.run(.repeatForever(.sequence([.moveBy(x: 0, y: 6, duration: 0.4), .moveBy(x: 0, y: -6, duration: 0.4)])))
         addChild(bubble)
-        let name = PixelLabel(v.name.uppercased(), scale: 1.5, color: PColor(0xF2E6C8))
-        name.position = CGPoint(x: 0, y: -8)
-        addChild(name)
+        nameTag.text = v.name.uppercased()
+        nameTag.position = CGPoint(x: 0, y: -8)
+        nameTag.isHidden = true
+        addChild(nameTag)
     }
+
+    /// Villager names only show when you're close, so a busy town stays readable.
+    let nameTag = PixelLabel("", scale: 1.5, color: PColor(0xF2E6C8))
 
     required init?(coder: NSCoder) { fatalError() }
 }
@@ -81,7 +88,8 @@ final class MapScene: BaseScene {
     private let finderRadius: CGFloat = 76          // on-screen radius of the sonar disc
     private let finderRange: CGFloat = 2400         // world distance covered (75 tiles)
     private let miniDot = SKSpriteNode(color: PColor(0xFF3B3B).ns, size: CGSize(width: 6, height: 6))
-    private let miniScale: CGFloat = 0.026
+    /// Keeps the minimap the same size on screen however big the world gets.
+    private var miniScale: CGFloat { 233 / WorldMap.size.width }
     private let compPanel = SKNode()
     private var compBG = SKSpriteNode()
     private let compLabel = PixelLabel("", scale: 2)
@@ -94,6 +102,9 @@ final class MapScene: BaseScene {
     private var talking: NPCNode?
     // Game warden & gas
     private var wardenOpen = false
+    // Trolling: lines out behind a moving motorboat
+    private var trolling = false
+    private var trollClock = 0.0
     private var wardenClock = 0.0      // seconds spent driving/boating without a license since the last check
     private var wardenCooldown = 0.0   // no second stop right after one
     private var lowFuelWarned: Set<String> = []
@@ -127,14 +138,14 @@ final class MapScene: BaseScene {
     private func schoolTarget(_ h: Habitat) -> Int {
         switch h {
         case .ocean, .deepSea: return 3
-        case .kelp, .trench, .lake, .lagoon, .river: return 2
+        case .kelp, .trench, .lake, .lagoon, .river, .northSea, .southSea, .mirrorLake, .midSea: return 2
         default: return 1
         }
     }
 
     // Interaction state
     private enum Action {
-        case none, fish(Habitat), chop(String), farm(String), door(BuildingKind), board, talk(NPCNode), gas
+        case none, fish(Habitat), chop(String), farm(String), door(BuildingKind), board, talk(NPCNode), gas, mail, pot(String), forage(String), fair(Int)
     }
     private var action: Action = .none
     private var facingHabitat: Habitat?
@@ -155,6 +166,11 @@ final class MapScene: BaseScene {
         closeDialog()
         syncCar()
         refreshGarage()
+        refreshSeasonArt()
+        refreshPots()
+        refreshForage()
+        refreshFestival()
+        mailboxSprite?.setPixelTexture(PropArt.mailbox(flagUp: Game.shared.save.paperReadDay < Game.shared.save.day), scale: 2)
         refreshHUD()
         showNews()
         if let l = Game.shared.pendingWarden {
@@ -198,8 +214,98 @@ final class MapScene: BaseScene {
 
     private func depth(_ y: CGFloat) -> CGFloat { 5 + (WorldMap.size.height - y) / WorldMap.size.height * 5 }
 
+    /// Season the world art is currently drawn for.
+    private var artSeason: Season?
+
+    /// Repaints the ground and trees when the season changes (spring green, summer, autumn colours, winter snow).
+    private func refreshSeasonArt() {
+        let season = Game.shared.save.season
+        guard season != artSeason else { return }
+        let bg = bgSprite
+        artSeason = season
+        world.season = season
+        PropArt.season = season
+        let f0 = world.texture(frame: 0), f1 = world.texture(frame: 1)
+        bg.removeAllActions()
+        bg.texture = f0
+        bg.run(.repeatForever(.animate(with: [f0, f1], timePerFrame: 0.7)))
+        mapTexture = f0
+        minimapImage?.texture = f0
+        for (_, (s, t)) in treeSprites { s.texture = PropArt.tree(t.kind, variant: t.variant, snowy: world.snowy(t.x, t.y)) }
+        for (s, t) in townTreeSprites { s.texture = PropArt.tree(.oak, variant: (t.0 + t.1) % 6) }
+    }
+    private var minimapImage: SKSpriteNode?
+    private var mailboxSprite: SKSpriteNode?
+    private var potSprites: [String: SKSpriteNode] = [:]
+    private var festivalNodes: [SKNode] = []
+    private var festivalDay = -1
+    /// Each fair game has its own tent around town (same order as the fair's booths).
+    private var fairTents: [CGPoint] {
+        [(114.5, 85), (119, 85), (135.5, 85), (140.5, 85), (130.5, 85), (128.5, 76)].map { CGPoint(x: ($0.0 + 0.5) * WorldMap.ts, y: $0.1 * WorldMap.ts) }
+    }
+
+    /// Bunting goes up on festival days, and the fair tent on fair days.
+    private func refreshFestival() {
+        let day = Game.shared.save.day
+        guard festivalDay != day else { return }
+        festivalDay = day
+        festivalNodes.forEach { $0.removeFromParent() }
+        festivalNodes = []
+        guard let f = Festival.on(day: day) else { return }
+        for x in stride(from: 112, through: 142, by: 3) {
+            let flag = SKSpriteNode(color: [PColor(0xE84A4A), PColor(0xFFD23A), PColor(0x3A8AE8), PColor(0x6ADC5A)][(x / 3) % 4].ns, size: CGSize(width: 14, height: 18))
+            flag.position = CGPoint(x: (CGFloat(x) + 0.5) * WorldMap.ts, y: 85.7 * WorldMap.ts)
+            flag.zRotation = .pi / 4
+            flag.zPosition = 39
+            addChild(flag)
+            festivalNodes.append(flag)
+        }
+        if f.isFair {
+            let colors: [UInt32] = [0xE84A4A, 0x3A8AE8, 0xF2A83A, 0x6ADC5A, 0xB86AE8, 0xFFD23A]
+            for (i, spot) in fairTents.enumerated() {
+                let c = PColor(colors[i])
+                let tent = pixelSprite(Tex.get("fair.tent.map|\(i)") {
+                    let b = PixelBuffer(40, 36)
+                    b.rect(3, 0, 34, 20, PColor(0xF2E8D0)); for x in stride(from: 3, to: 37, by: 6) { b.rect(x, 0, 3, 20, c) }
+                    b.rect(14, 0, 12, 13, PColor(0x3A2A1A))
+                    b.triangle((0, 19), (20, 35), (40, 19), c); b.rect(19, 33, 2, 3, PColor(0xFFD23A))
+                    b.outline(PColor(0x2A1408))
+                    return b
+                }, scale: 2)
+                tent.anchorPoint = CGPoint(x: 0.5, y: 0)
+                tent.position = CGPoint(x: spot.x, y: spot.y - 4)
+                tent.zPosition = depth(tent.position.y)
+                addChild(tent)
+                let l = PixelLabel(FairScene.boothTitles[i], scale: 1.5, color: .gold, shadow: PColor(0x000000, 200))
+                l.position = CGPoint(x: spot.x, y: spot.y + 78)
+                l.zPosition = 40
+                addChild(l)
+                festivalNodes += [tent, l]
+            }
+        }
+    }
+    private var forageNodes: [String: (node: SKSpriteNode, id: String)] = [:]
+    private var forageBuiltDay = -1
+    /// Grass and sand tiles where foraged things can turn up (not in town or on the farm).
+    private lazy var forageTiles: [(Int, Int)] = {
+        var out: [(Int, Int)] = []
+        let r = world.plazaRect, f = world.farmRect
+        for y in 1..<(WorldMap.rows - 1) {
+            for x in 1..<(WorldMap.cols - 1) where world[x, y] == .grass || world[x, y] == .sand {
+                if x >= r.x - 2 && x <= r.x + r.w + 2 && y >= r.y - 2 && y <= r.y + r.h + 2 { continue }
+                if x >= f.x - 2 && x <= f.x + f.w + 2 && y >= f.y - 2 && y <= f.y + f.h + 2 { continue }
+                out.append((x, y))
+            }
+        }
+        return out
+    }()
+    private var townTreeSprites: [(SKSpriteNode, (Int, Int))] = []
+
     private func build() {
         backgroundColor = Habitat.deepSea.water.ns
+        world.season = Game.shared.save.season
+        PropArt.season = world.season
+        artSeason = world.season
         let f0 = world.texture(frame: 0), f1 = world.texture(frame: 1)
         let bg = pixelSprite(f0, scale: WorldMap.scale)
         bg.anchorPoint = .zero
@@ -218,7 +324,7 @@ final class MapScene: BaseScene {
                 if save.day - cut < 10 { world.setTile(t.x, t.y, .grass); continue }
                 Game.shared.save.removedTrees[t.key] = nil
             }
-            let s = pixelSprite(PropArt.tree(t.kind, variant: t.variant), scale: 2)
+            let s = pixelSprite(PropArt.tree(t.kind, variant: t.variant, snowy: world.snowy(t.x, t.y)), scale: 2)
             s.anchorPoint = CGPoint(x: 0.5, y: 0)
             s.position = CGPoint(x: (CGFloat(t.x) + 0.5) * WorldMap.ts, y: CGFloat(t.y) * WorldMap.ts + 2)
             s.zPosition = depth(s.position.y)
@@ -254,6 +360,12 @@ final class MapScene: BaseScene {
         board.position = CGPoint(x: world.boardSpot.x, y: world.boardSpot.y + 2)
         board.zPosition = depth(board.position.y)
         addChild(board)
+        let mb = pixelSprite(PropArt.mailbox(flagUp: true), scale: 2)
+        mb.anchorPoint = CGPoint(x: 0.5, y: 0)
+        mb.position = CGPoint(x: world.mailboxSpot.x, y: world.mailboxSpot.y + 2)
+        mb.zPosition = depth(mb.position.y)
+        addChild(mb)
+        mailboxSprite = mb
         let bl = PixelLabel("TOWN BOARD", scale: 2, color: .gold)
         bl.position = CGPoint(x: board.position.x, y: board.position.y + 66)
         bl.zPosition = 40
@@ -265,6 +377,7 @@ final class MapScene: BaseScene {
             s.position = CGPoint(x: (CGFloat(t.0) + 0.5) * WorldMap.ts, y: CGFloat(t.1) * WorldMap.ts + 2)
             s.zPosition = depth(s.position.y)
             addChild(s)
+            townTreeSprites.append((s, t))
         }
         for (k, p) in world.decor {
             let s = pixelSprite(PropArt.decor(k), scale: 2)
@@ -403,7 +516,9 @@ final class MapScene: BaseScene {
         minimap.position = CGPoint(x: 640 - 80 - mw / 2 - 12, y: -400 + mh / 2 + 22)
         hud.addChild(minimap)
         minimap.addChild(panelSprite(mw + 24, mh + 24, scale: 2, style: .dark))
-        minimap.addChild(SKSpriteNode(texture: mapTex, size: CGSize(width: mw, height: mh)))
+        let mini = SKSpriteNode(texture: mapTex, size: CGSize(width: mw, height: mh))
+        minimap.addChild(mini)
+        minimapImage = mini
         for s in world.signs {
             let d = SKSpriteNode(color: .white, size: CGSize(width: 4, height: 4))
             d.position = miniPoint(world.center(s.waterTile.0, s.waterTile.1))
@@ -493,8 +608,6 @@ final class MapScene: BaseScene {
         energyFill.color = NSColor(hue: 0.33 * frac, saturation: 0.75, brightness: 0.9, alpha: 1)
         energyLabel.text = "\(s.energy)"
         energyLabel.textColor = s.nightFactor > 1 ? PColor(0xFF9A4A) : .white
-        let hour = Clock.hour(s.minutes)
-        for n in npcs where n.villager.id == s.spouse { n.isHidden = hour < 8 || hour >= 18 }
         for n in npcs { n.bubble.isHidden = !s.requests.contains { $0.npc == n.villager.id } }
         if let c = s.comp {
             let st = c.standings(final: false)
@@ -553,6 +666,10 @@ final class MapScene: BaseScene {
         clock += dt
 
         if Game.shared.save.advance(seconds: dt) {
+            refreshFestival()
+            refreshPots()
+            refreshForage()
+            refreshSeasonArt()
             let s = Game.shared.save
             if let c = Competition.on(day: s.day) {
                 toast("\(GameCalendar.label(s.day))\nTODAY: \(c.name.uppercased())! SEE THE BOARD")
@@ -571,7 +688,7 @@ final class MapScene: BaseScene {
         }
 
         var ix: CGFloat = 0, iy: CGFloat = 0
-        if talking == nil && !wardenOpen && bigMap.isHidden {
+        if talking == nil && !wardenOpen && !eventOpen && bigMap.isHidden {
             if isDown(Key.left, Key.a) { ix -= 1 }
             if isDown(Key.right, Key.d) { ix += 1 }
             if isDown(Key.up, Key.w) { iy += 1 }
@@ -579,7 +696,9 @@ final class MapScene: BaseScene {
         }
         if inBoat { updateBoat(dt, ix, iy) } else if driving { updateDriving(dt, ix, iy) } else { updateWalking(dt, ix, iy) }
         updateFuelGauge()
+        troll(dt)
         patrol(dt)
+        pickUpDrops()
 
         updateNPCs(dt)
         updateCamera()
@@ -683,6 +802,45 @@ final class MapScene: BaseScene {
         if fuelLabel.text != text { fuelLabel.text = text; fuelLabel.textColor = f <= 0.2 ? PColor(0xFF7A6A) : .white }
     }
 
+    // MARK: Dropped items
+
+    private var groundItems: [(node: SKSpriteNode, id: String, count: Int)] = []
+
+    /// Leaves items on the ground; walking over them picks up as many as fit.
+    private func dropItem(_ id: String, _ n: Int, at p: CGPoint) {
+        let s = pixelSprite(GoodArt.icon(id), scale: 2)
+        s.position = p
+        s.zPosition = depth(p.y)
+        s.run(.repeatForever(.sequence([.moveBy(x: 0, y: 4, duration: 0.5), .moveBy(x: 0, y: -4, duration: 0.5)])))
+        let c = PixelLabel("×\(n)", scale: 1.5, color: .white)
+        c.position = CGPoint(x: 0, y: -18)
+        s.addChild(c)
+        addChild(s)
+        groundItems.append((s, id, n))
+    }
+
+    private func pickUpDrops() {
+        guard !groundItems.isEmpty, !inBoat, !driving else { return }
+        for i in groundItems.indices.reversed() {
+            let d = groundItems[i]
+            guard hypot(d.node.position.x - player.position.x, d.node.position.y - player.position.y) < 30 else { continue }
+            let got = Game.shared.save.add(d.id, d.count)
+            _ = SaveData.takeOverflow()
+            guard got > 0 else { continue }
+            let name = Good.byID[d.id]?.name.uppercased() ?? d.id.uppercased()
+            if got == d.count {
+                d.node.removeFromParent()
+                groundItems.remove(at: i)
+                toast("+\(got) \(name)")
+            } else {
+                groundItems[i].count -= got
+                (d.node.children.first as? PixelLabel)?.text = "×\(groundItems[i].count)"
+                toast("+\(got) \(name) (BAG FULL)")
+            }
+            Sound.play("Pop", volume: 0.3)
+        }
+    }
+
     // MARK: Gas
 
     private var nearGasPumps: Bool {
@@ -725,6 +883,207 @@ final class MapScene: BaseScene {
         refreshHUD()
     }
 
+    // MARK: Visiting villagers
+
+    private var eventLines: [String] = []
+    private var eventGift: (String, Int)?
+    private var eventOpen = false
+
+    /// Knocking on a neighbour's door: if they're in, they chat - or share a heart event once you're close friends.
+    private func knockOnVilla() {
+        let pp = player.position
+        guard let villa = world.buildings.filter({ $0.kind == .villa }).min(by: { hypot($0.door.x - pp.x, $0.door.y - pp.y) < hypot($1.door.x - pp.x, $1.door.y - pp.y) }),
+              let id = TownLife.villaOwner[villa.variant], let v = Villager.byID[id], let n = npcs.first(where: { $0.villager.id == id }) else {
+            toast("NOBODY'S HOME."); return
+        }
+        let save = Game.shared.save
+        guard n.mode == .home && n.isHidden && save.spouse != id else {
+            toast("\(v.name.uppercased()) ISN'T HOME." + (n.mode == .work ? "\nTRY \(TownLife.workName(id))." : "\nTHEY'RE OUT IN TOWN."))
+            return
+        }
+        let hearts = save.hearts(id)
+        if let e = TownLife.events.filter({ $0.villager == id && $0.hearts <= hearts && !save.heartEvents.contains($0.key) }).min(by: { $0.hearts < $1.hearts }) {
+            Game.shared.save.heartEvents.append(e.key)
+            Game.shared.save.friendship[id, default: 0] += 3
+            eventLines = e.lines
+            eventGift = e.gift
+            if id == "gus" && e.hearts == 2, let car = save.activeCar { Game.shared.save.fuel[car.id] = 1 }
+            eventOpen = true
+            dialogName.text = v.name.uppercased() + "  ·  \(hearts) HEARTS"
+            showEventLine()
+            Sound.play("Glass", volume: 0.4)
+        } else {
+            toast("\(v.name.uppercased()): " + ["OH, HELLO! IT'S LATE - SEE YOU TOMORROW.", "COME BY THE SHOP SOMETIME!", "GOODNIGHT, NEIGHBOUR."].randomElement()!)
+        }
+    }
+
+    private func showEventLine() {
+        guard !eventLines.isEmpty else { closeEvent(); return }
+        dialogText.text = PixelFont.wrap(eventLines.removeFirst(), maxWidth: 500)
+        dialogHint.text = eventLines.isEmpty ? "SPACE: THANK YOU!" : "SPACE: ..."
+        dialog.isHidden = false
+    }
+
+    private func closeEvent() {
+        eventOpen = false
+        dialog.isHidden = true
+        if let (id, n) = eventGift {
+            Game.shared.save.add(id, n)
+            let lost = SaveData.takeOverflow()
+            toast("RECEIVED \(n) \((Good.byID[id]?.name ?? id).uppercased())!" + (lost > 0 ? "\n(YOUR BAG WAS FULL)" : ""))
+        }
+        eventGift = nil
+        Game.shared.save.persist()
+    }
+
+    // MARK: Crab pots
+
+    private func potReady(_ key: String) -> Bool { (Game.shared.save.crabPots[key] ?? Int.max) < Game.shared.save.day }
+
+    private func potPoint(_ key: String) -> CGPoint {
+        let p = key.split(separator: ",").compactMap { Int($0) }
+        return world.center(p[0], p[1])
+    }
+
+    private func refreshPots() {
+        for (key, _) in Game.shared.save.crabPots where potSprites[key] == nil {
+            let s = SKSpriteNode()
+            s.position = potPoint(key)
+            s.zPosition = 3
+            s.run(.repeatForever(.sequence([.moveBy(x: 0, y: 3, duration: 0.8), .moveBy(x: 0, y: -3, duration: 0.8)])))
+            addChild(s)
+            potSprites[key] = s
+        }
+        for (key, s) in potSprites { s.setPixelTexture(PropArt.crabPot(ready: potReady(key)), scale: 2) }
+    }
+
+    private func setCrabPot() {
+        let game = Game.shared
+        guard facingHabitat != nil else { toast("FACE THE WATER TO SET A CRAB POT"); return }
+        let c = world.tileCoord(facingPoint)
+        guard case .water(let ph) = world[c.0, c.1] else { toast("FACE THE WATER TO SET A CRAB POT"); return }
+        if protectedBlock(ph) { return }
+        let key = "\(c.0),\(c.1)"
+        guard game.save.crabPots[key] == nil else { toast("THERE'S ALREADY A POT HERE"); return }
+        guard game.save.take("tool.crabpot") else { toast("BUY CRAB POTS AT BAIT & TACKLE"); return }
+        game.save.crabPots[key] = game.save.day
+        refreshPots()
+        toast("CRAB POT SET! CHECK IT TOMORROW.")
+        Sound.play("Bottle", volume: 0.35)
+    }
+
+    private func emptyPot(_ key: String) {
+        let game = Game.shared
+        guard potReady(key) else { toast("NOTHING YET - CHECK BACK TOMORROW"); return }
+        let c = key.split(separator: ",").compactMap { Int($0) }
+        guard case .water(let h) = world[c[0], c[1]] else { return }
+        let id = Shellfish.roll(h)
+        guard game.save.bagRoom(id) >= 1 else { toast("YOUR BAG IS FULL!"); Sound.play("Funk", volume: 0.3); return }
+        game.save.add(id)
+        game.save.crabPots[key] = game.save.day
+        refreshPots()
+        toast("+1 \((Good.byID[id]?.name ?? id).uppercased())!")
+        Sound.play("Purr", volume: 0.4)
+    }
+
+    private func pickUpPot(_ key: String) {
+        let game = Game.shared
+        guard game.save.bagRoom("tool.crabpot") >= 1 else { toast("YOUR BAG IS FULL!"); return }
+        if potReady(key) { emptyPot(key) }
+        game.save.crabPots[key] = nil
+        game.save.add("tool.crabpot")
+        potSprites[key]?.removeFromParent()
+        potSprites[key] = nil
+        toast("PICKED UP THE CRAB POT")
+    }
+
+    // MARK: Foraging
+
+    /// Each morning a fresh set of seasonal finds is scattered around the valley and the islands.
+    private func refreshForage() {
+        let s = Game.shared.save
+        guard forageBuiltDay != s.day, !forageTiles.isEmpty else { return }
+        forageBuiltDay = s.day
+        if s.foragedDay != s.day { Game.shared.save.foraged = []; Game.shared.save.foragedDay = s.day }
+        for (_, f) in forageNodes { f.node.removeFromParent() }
+        forageNodes = [:]
+        var rng = SeededRNG(seed: UInt64(s.day * 7_717 + 3))
+        for _ in 0..<55 {
+            let (x, y) = forageTiles[Int.random(in: 0..<forageTiles.count, using: &rng)]
+            let roll = Double.random(in: 0..<1, using: &rng)
+            let key = "\(x),\(y)"
+            guard forageNodes[key] == nil, !Game.shared.save.foraged.contains(key) else { continue }
+            let id = Forage.item(season: s.season, onSand: world[x, y] == .sand, island: world.island(x, y), roll: roll)
+            let n = pixelSprite(GoodArt.icon(id), scale: 2)
+            n.position = world.center(x, y)
+            n.zPosition = depth(n.position.y)
+            addChild(n)
+            forageNodes[key] = (n, id)
+        }
+    }
+
+    private func pickForage(_ key: String) {
+        let game = Game.shared
+        guard let f = forageNodes[key] else { return }
+        guard game.save.bagRoom(f.id) >= 1 else { toast("YOUR BAG IS FULL!"); Sound.play("Funk", volume: 0.3); return }
+        game.save.add(f.id)
+        game.save.foraged.append(key)
+        f.node.run(.sequence([.group([.moveBy(x: 0, y: 20, duration: 0.25), .fadeOut(withDuration: 0.25)]), .removeFromParent()]))
+        forageNodes[key] = nil
+        toast("+1 \((Good.byID[f.id]?.name ?? f.id).uppercased())")
+        Sound.play("Pop", volume: 0.35)
+    }
+
+    // MARK: Trolling
+
+    /// Trolling speed zone for the current boat: steady cruising, not idling and not full throttle.
+    private func trollSpeed() -> (speed: CGFloat, ok: Bool, label: String) {
+        guard let b = Game.shared.save.boat else { return (0, false, "") }
+        let sp = hypot(boatVel.dx, boatVel.dy), maxSp = CGFloat(b.speed) * 1.2
+        if sp < maxSp * 0.2 { return (sp, false, "TOO SLOW") }
+        if sp > maxSp * 0.7 { return (sp, false, "TOO FAST") }
+        return (sp, true, "GOOD SPEED")
+    }
+
+    private func toggleTrolling() {
+        guard inBoat, let b = Game.shared.save.boat else { return }
+        guard b.motorized else { toast("YOU NEED A MOTORBOAT TO TROLL"); return }
+        trolling.toggle()
+        trollClock = 0
+        if trolling {
+            toast("TROLLING LINES OUT!\nBAIT: \(FishSpecies.depthNames[Game.shared.save.baitDepth]) (1/2/3) · CRUISE AT A STEADY SPEED")
+        } else {
+            toast("LINES REELED IN")
+        }
+        Sound.play("Tink", volume: 0.4)
+    }
+
+    private func troll(_ dt: Double) {
+        guard trolling else { return }
+        guard inBoat, let node = boatNode, let boat = Game.shared.save.boat, bigMap.isHidden, talking == nil, !wardenOpen else {
+            if !inBoat { trolling = false }
+            return
+        }
+        guard let h = world.tile(at: node.position).habitat, trollSpeed().ok, !Habitat.protected.contains(h) || Game.shared.save.rangerRank >= Ranger.protectedRank else { return }
+        trollClock += dt
+        guard trollClock >= 1 else { return }
+        trollClock = 0
+        let s = Game.shared.save
+        let chance = (1.0 / 14) * (school(near: node.position, within: 140) != nil ? 2.5 : 1)
+        guard Double.random(in: 0..<1) < chance else { return }
+        if s.coolerFull { toast("COOLER FULL! LINES REELED IN."); trolling = false; return }
+        if !s.hasLicense(.fishing) && Double.random(in: 0..<1) < Warden.fishChance * 2 { showWarden(.fishing); return }
+        guard Game.shared.save.spend(Energy.cast) else { tired(); trolling = false; return }
+        let luck = s.rodStats(h).luck + s.bonuses(habitat: h, onBoat: true).luck
+        let fish = FishSpecies.pick(for: h, luck: luck, minutes: s.minutes, weather: s.weather, day: s.day, saltRod: s.hasSaltRod, depth: s.baitDepth)
+        boatVel = .zero
+        Sound.play("Ping", volume: 0.5)
+        let scene = FishingScene(habitat: h, boat: boat, school: false)
+        scene.trollStrike = fish
+        Game.shared.fishingReturn = nil
+        Game.shared.presentScene(scene)
+    }
+
     // MARK: Game warden
 
     /// Every 10 seconds of driving a car or motorboat without the right license, the warden might pull you over.
@@ -741,8 +1100,43 @@ final class MapScene: BaseScene {
         if Double.random(in: 0..<1) < Warden.vehicleChance { showWarden(l) }
     }
 
+    private var wardenNode: SKSpriteNode?
+    static let rangerOutfit = Outfit(hatStyle: .straw, hat: 0xA8844A, hatBand: 0x3A5A2A, shirt: 0x6A7A3A, shirt2: 0x4A5A2A, pattern: .plain,
+                                     pants: 0x8A7A5A, pants2: 0x6A5A3A, shorts: false, hair: 0x4A3020, skin: 0xD8A070)
+
+    /// The ranger strides in from off-screen and stops beside you.
+    /// Walking pace shared by villagers and the ranger (points per second).
+    static let walkSpeed: CGFloat = 70
+
+    /// Returns how long the ranger takes to reach you.
+    @discardableResult
+    private func wardenArrives() -> TimeInterval {
+        wardenNode?.removeFromParent()
+        let here = inBoat ? (boatNode?.position ?? player.position) : (driving ? (carNode?.position ?? player.position) : player.position)
+        let side: CGFloat = here.x > WorldMap.size.width / 2 ? -1 : 1
+        let w = SKSpriteNode()
+        w.anchorPoint = CGPoint(x: 0.5, y: 0)
+        w.setPixelTexture(PlayerArt.texture(side > 0 ? .left : .right, frame: 0, outfit: Self.rangerOutfit), scale: 2)
+        let stop = CGPoint(x: here.x + side * 56, y: here.y)
+        let start: CGFloat = 180
+        w.position = CGPoint(x: here.x + side * start, y: here.y)
+        let walkTime = TimeInterval((start - 56) / Self.walkSpeed)
+        w.zPosition = depth(here.y) + 0.01
+        addChild(w)
+        let dir: Dir = side > 0 ? .left : .right
+        let frames = [1, 0, 2, 0].map { PlayerArt.texture(dir, frame: $0, outfit: Self.rangerOutfit) }
+        w.run(.repeatForever(.animate(with: frames, timePerFrame: 0.12)), withKey: "walk")
+        w.run(.sequence([.move(to: stop, duration: walkTime), .run { w.removeAction(forKey: "walk"); w.texture = PlayerArt.texture(.down, frame: 0, outfit: Self.rangerOutfit) }]))
+        let badge = PixelLabel("RANGER", scale: 1.5, color: PColor(0xFFD23A))
+        badge.position = CGPoint(x: 0, y: -8)
+        w.addChild(badge)
+        wardenNode = w
+        return walkTime
+    }
+
     func showWarden(_ l: License) {
         let game = Game.shared
+        let walkTime = wardenArrives()
         wardenOpen = true
         wardenCooldown = 90
         carVel = .zero
@@ -750,11 +1144,15 @@ final class MapScene: BaseScene {
         let expired = game.save.licenses[l.rawValue] != nil
         let what = ["FISHING", "DRIVING THAT BOAT", "DRIVING"][License.allCases.firstIndex(of: l)!]
         var line = "HOLD IT RIGHT THERE! YOU'RE \(what) WITHOUT A VALID \(l.name.uppercased())" + (expired ? " - YOURS HAS EXPIRED." : ".")
-        if Double.random(in: 0..<1) < Warden.warningChance {
+        let honorary = game.save.rangerRank >= 3
+        let warnChance = game.save.rangerRank >= 1 ? 0.5 : Warden.warningChance  // local anglers get the benefit of the doubt
+        if honorary || Double.random(in: 0..<1) < warnChance {
+            game.save.rangerTrust = max(0, game.save.rangerTrust - 2)
             line += " I'LL LET YOU OFF WITH A WARNING THIS TIME. GET ONE AT THE TOWN HALL!"
             dialogHint.text = "SPACE: THANK YOU, OFFICER"
             Sound.play("Tink", volume: 0.4)
         } else {
+            game.save.rangerTrust = max(0, game.save.rangerTrust - 5)
             let paid = game.save.payFine(l.fine)
             line += paid < l.fine ? " THAT'S A \(l.fine)G FINE... YOU ONLY HAVE \(paid)G? I'LL TAKE THAT." : " THAT'S A \(l.fine)G FINE."
             line += " THE TOWN HALL SELLS LICENSES."
@@ -764,14 +1162,20 @@ final class MapScene: BaseScene {
         }
         dialogName.text = "GAME WARDEN"
         dialogText.text = PixelFont.wrap(line, maxWidth: 500)
-        dialog.isHidden = false
+        // He speaks once he has walked up to you.
+        run(.sequence([.wait(forDuration: walkTime), .run { [weak self] in if self?.wardenOpen == true { self?.dialog.isHidden = false } }]), withKey: "wardenTalk")
         setPrompt(nil)
         refreshHUD()
     }
 
     private func closeWarden() {
+        removeAction(forKey: "wardenTalk")
         wardenOpen = false
         dialog.isHidden = true
+        if let w = wardenNode {
+            wardenNode = nil
+            w.run(.sequence([.wait(forDuration: 0.3), .fadeOut(withDuration: 0.6), .removeFromParent()]))
+        }
     }
 
     private func toggleCar() {
@@ -813,24 +1217,69 @@ final class MapScene: BaseScene {
         }
     }
 
+    /// Shortest walk between two points over the town's walkable tiles (streets, grass, paths).
+    private func townRoute(from a: CGPoint, to b: CGPoint) -> [CGPoint] {
+        let r = world.plazaRect
+        let x0 = r.x - 3, x1 = r.x + r.w + 2, y0 = r.y - 3, y1 = r.y + r.h + 2
+        let w = x1 - x0 + 1
+        let s = world.tileCoord(a), g = world.tileCoord(b)
+        func inside(_ x: Int, _ y: Int) -> Bool { x >= x0 && x <= x1 && y >= y0 && y <= y1 }
+        guard inside(s.0, s.1), inside(g.0, g.1) else { return [b] }
+        var parent = [Int](repeating: -1, count: w * (y1 - y0 + 1))
+        let si = (s.1 - y0) * w + (s.0 - x0), gi = (g.1 - y0) * w + (g.0 - x0)
+        parent[si] = si
+        var queue = [si], head = 0
+        while head < queue.count {
+            let i = queue[head]; head += 1
+            if i == gi { break }
+            let x = i % w + x0, y = i / w + y0
+            for (nx, ny) in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] where inside(nx, ny) && world[nx, ny].walkable {
+                let ni = (ny - y0) * w + (nx - x0)
+                if parent[ni] == -1 { parent[ni] = i; queue.append(ni) }
+            }
+        }
+        guard parent[gi] != -1 else { return [b] }
+        var pts: [CGPoint] = [], i = gi
+        while i != si { pts.append(world.center(i % w + x0, i / w + y0)); i = parent[i] }
+        return pts.reversed() + [b]
+    }
+
+    /// Villagers keep a daily routine: home at night, at work by day, strolling in the evening.
     private func updateNPCs(_ dt: Double) {
+        let save = Game.shared.save
+        let hour = Clock.hour(save.minutes)
         for n in npcs {
-            if n === talking { continue }
+            let id = n.villager.id
+            let spouse = save.spouse == id
+            let mode = TownLife.mode(hour: hour, spouse: spouse)
+            if mode != n.mode {
+                let leavingHome = n.mode == .home || n.mode == nil
+                n.mode = mode
+                if leavingHome && mode != .home && !spouse { n.position = CGPoint(x: TownLife.home(of: id, in: world).x, y: TownLife.home(of: id, in: world).y - 20) }
+                if spouse && mode == .work { n.position = randomPlazaPoint() }
+                n.isHidden = false
+                let goal = mode == .home ? TownLife.home(of: id, in: world) : (mode == .work ? TownLife.work(of: id, in: world) : randomPlazaPoint())
+                n.path = (spouse && mode == .home) ? [] : townRoute(from: n.position, to: CGPoint(x: goal.x, y: goal.y - (mode == .home ? 4 : 22)))
+                n.pause = 0
+            }
+            if spouse && mode == .home { n.isHidden = true; continue }
+            n.nameTag.isHidden = n.isHidden || hypot(n.position.x - player.position.x, n.position.y - player.position.y) > 150
+            if n === talking || n.isHidden { continue }
             if n.pause > 0 { n.pause -= dt; n.texture = PlayerArt.texture(n.dir, frame: 0, outfit: n.villager.outfit); continue }
-            let dx = n.target.x - n.position.x, dy = n.target.y - n.position.y
-            let dist = hypot(dx, dy)
-            if dist < 6 {
-                n.pause = Double.random(in: 1.5...5)
-                n.target = randomPlazaPoint()
+            guard let next = n.path.first else {
+                switch mode {
+                case .home: n.isHidden = true                      // went inside for the night
+                case .work: n.pause = Double.random(in: 3...8)     // minding the shop
+                    if Double.random(in: 0..<1) < 0.4 { let w = TownLife.work(of: id, in: world); n.path = [CGPoint(x: w.x + CGFloat.random(in: -40...40), y: w.y - 22 - CGFloat.random(in: 0...20))] }
+                case .roam: n.pause = Double.random(in: 1.5...5); n.path = townRoute(from: n.position, to: randomPlazaPoint())
+                }
                 continue
             }
-            let step = min(dist, 70 * CGFloat(dt))
-            let next = CGPoint(x: n.position.x + dx / dist * step, y: n.position.y + dy / dist * step)
-            if world.tile(at: next).walkable && world.tile(at: CGPoint(x: next.x, y: next.y + 8)).walkable {
-                n.position = next
-            } else {
-                n.target = randomPlazaPoint()
-            }
+            let dx = next.x - n.position.x, dy = next.y - n.position.y
+            let dist = hypot(dx, dy)
+            if dist < 4 { n.path.removeFirst(); continue }
+            let step = min(dist, Self.walkSpeed * CGFloat(dt))
+            n.position = CGPoint(x: n.position.x + dx / dist * step, y: n.position.y + dy / dist * step)
             n.dir = abs(dx) > abs(dy) ? (dx < 0 ? .left : .right) : (dy < 0 ? .down : .up)
             n.walk += dt * 7
             n.texture = PlayerArt.texture(n.dir, frame: [1, 0, 2, 0][Int(n.walk) % 4], outfit: n.villager.outfit)
@@ -1243,7 +1692,11 @@ final class MapScene: BaseScene {
         case .dead, .bush: gain = 1
         }
         Game.shared.save.add("timber", gain + axe)
-        if SaveData.takeOverflow() > 0 { toast("YOUR BAG IS FULL!\nSOME TIMBER WAS LEFT BEHIND.") }
+        let left = SaveData.takeOverflow()
+        if left > 0 {
+            dropItem("timber", left, at: CGPoint(x: (CGFloat(t.x) + 0.5) * WorldMap.ts, y: CGFloat(t.y) * WorldMap.ts + 6))
+            toast("YOUR BAG IS FULL!\n\(left) TIMBER DROPPED - MAKE ROOM AND WALK OVER IT.")
+        }
         Game.shared.save.removedTrees[key] = Game.shared.save.day
         world.setTile(t.x, t.y, .grass)
         treeSprites[key] = nil
@@ -1261,7 +1714,7 @@ final class MapScene: BaseScene {
         facingHabitat = nil
         shoreTarget = nil
         action = .none
-        guard talking == nil, !wardenOpen else { setPrompt(nil); return }
+        guard talking == nil, !wardenOpen, !eventOpen else { setPrompt(nil); return }
 
         if inBoat, let node = boatNode {
             let here = world.tile(at: node.position)
@@ -1282,6 +1735,8 @@ final class MapScene: BaseScene {
                 parts.append("SPACE: FISH FROM BOAT")
                 parts.append("BITES: \(FishSpecies.activityLabel(FishSpecies.activity(h, minutes: save.minutes, weather: save.weather, day: save.day, saltRod: save.hasSaltRod)).0)")
             }
+            if trolling { parts.insert("TROLLING · \(FishSpecies.depthNames[save.baitDepth]) BAIT (1/2/3) · \(trollSpeed().label) · T: REEL IN", at: 0) }
+            else if save.boat?.motorized == true { parts.append("T: TROLL") }
             if shoreTarget != nil { parts.append("E: GO ASHORE") }
             if nearFuelDock {
                 let g = save.gasNeeded.boat
@@ -1318,6 +1773,17 @@ final class MapScene: BaseScene {
         }
 
         let pp = player.position
+        if let (key, s) = potSprites.min(by: { hypot($0.value.position.x - pp.x, $0.value.position.y - pp.y) < hypot($1.value.position.x - pp.x, $1.value.position.y - pp.y) }),
+           hypot(s.position.x - pp.x, s.position.y - pp.y) < 60 {
+            action = .pot(key)
+            setPrompt(potReady(key) ? "SPACE: EMPTY CRAB POT   X: PICK IT UP" : "CRAB POT (CHECK IT TOMORROW)   X: PICK IT UP")
+            return
+        }
+        if let (key, f) = forageNodes.first(where: { hypot($0.value.node.position.x - pp.x, $0.value.node.position.y - pp.y) < 34 }) {
+            action = .forage(key)
+            setPrompt("SPACE: PICK UP \((Good.byID[f.id]?.name ?? "").uppercased())")
+            return
+        }
         if let b = boatNode, moored, hypot(b.position.x - pp.x, b.position.y - pp.y) < 90 {
             setPrompt("E: BOARD YOUR MOORED BOAT")
             return
@@ -1332,12 +1798,25 @@ final class MapScene: BaseScene {
             setPrompt("SPACE: \(name)")
             return
         }
+        if let f = Festival.on(day: save.day), f.isFair,
+           let i = fairTents.indices.first(where: { hypot(fairTents[$0].x - pp.x, fairTents[$0].y - pp.y) < 56 }) {
+            let h = Clock.hour(save.minutes)
+            let open = h >= 9 && h < 18
+            action = open ? .fair(i) : .none
+            setPrompt(open ? "SPACE: \(FairScene.boothTitles[i]) (\(FairScene.boothCosts[i]))  ·  \(save.fairTokens) STAR TOKENS" : "THE \(f.name.uppercased()) OPENS 9 AM - 6 PM")
+            return
+        }
+        if hypot(world.mailboxSpot.x - pp.x, world.mailboxSpot.y - pp.y) < 46 {
+            action = .mail
+            setPrompt("SPACE: READ THE MORNING PAPER" + (save.paperReadDay < save.day ? " (NEW!)" : ""))
+            return
+        }
         if hypot(world.boardSpot.x - pp.x, world.boardSpot.y - pp.y) < 50 {
             action = .board
             setPrompt("SPACE: TOWN BOARD (CONTESTS & HELP WANTED)")
             return
         }
-        if let n = npcs.first(where: { hypot($0.position.x - pp.x, $0.position.y - pp.y) < 48 }) {
+        if let n = npcs.first(where: { !$0.isHidden && hypot($0.position.x - pp.x, $0.position.y - pp.y) < 48 }) {
             action = .talk(n)
             setPrompt("SPACE: TALK TO \(n.villager.name.uppercased())" + (n.bubble.isHidden ? "" : "  (HAS A REQUEST!)"))
             return
@@ -1377,7 +1856,16 @@ final class MapScene: BaseScene {
         setPrompt(nil)
     }
 
+    /// Mirror Lake is protected: only trusted anglers may fish it.
+    private func protectedBlock(_ h: Habitat) -> Bool {
+        guard Habitat.protected.contains(h), Game.shared.save.rangerRank < Ranger.protectedRank else { return false }
+        toast("\(h.spotName.uppercased()) IS A PROTECTED WATER.\nRANGER RANK \(Ranger.names[Ranger.protectedRank]) NEEDED (SEE THE TOWN HALL).")
+        Sound.play("Funk", volume: 0.3)
+        return true
+    }
+
     private func startFishing(_ h: Habitat) {
+        if protectedBlock(h) { return }
         let save = Game.shared.save
         let charterOK = inBoat && save.boat?.charter == true && save.charter?.water == h
         if save.coolerFull && !charterOK { toast("COOLER FULL! SELL OR STORE YOUR FISH"); Sound.play("Funk", volume: 0.3); return }
@@ -1680,6 +2168,10 @@ final class MapScene: BaseScene {
             if key == Key.space || key == Key.ret || key == Key.enter || key == Key.esc { closeWarden() }
             return
         }
+        if eventOpen {
+            if key == Key.space || key == Key.ret || key == Key.enter { showEventLine() }
+            return
+        }
         switch key {
         case Key.space, Key.ret, Key.enter:
             switch action {
@@ -1703,7 +2195,7 @@ final class MapScene: BaseScene {
                 case .garage:
                     if Game.shared.save.garageBuilt { Game.shared.presentScene(GarageScene(size: Game.sceneSize)) } else { buildGarage() }
                 case .gas: toast("DRIVE YOUR CAR UP TO THE PUMPS TO FILL UP.\nBOATS: USE THE FUEL DOCK AT THE PIER.")
-                case .villa: toast(["NOBODY'S HOME.", "YOU HEAR A RADIO PLAYING INSIDE.", "A CAT MEOWS FROM THE WINDOW.", "SMELLS LIKE FRESH BREAD!"].randomElement()!)
+                case .villa: knockOnVilla()
                 case .house: Game.shared.showHouse()
                 case .mine: Game.shared.enterMine()
                 case .shed:
@@ -1713,6 +2205,10 @@ final class MapScene: BaseScene {
                 }
             case .board: Sound.play("Pop"); Game.shared.showBoard()
             case .gas: fillUp(car: true, boat: true)
+            case .mail: Sound.play("Pop"); Game.shared.presentScene(NewspaperScene(size: Game.sceneSize))
+            case .pot(let key): emptyPot(key)
+            case .fair(let i): Sound.play("Pop", volume: 0.3); Game.shared.presentScene(FairScene.booth(i))
+            case .forage(let key): pickForage(key)
             case .talk(let n): openDialog(n)
             case .none: break
             }
@@ -1731,6 +2227,17 @@ final class MapScene: BaseScene {
             if !inBoat { toggleCar() }
         case Key.f:
             if nearFuelDock { fillUp(car: false, boat: true) }
+        case Key.t:
+            if inBoat { toggleTrolling() }
+        case Key.p:
+            if !inBoat && !driving { setCrabPot() }
+        case Key.x:
+            if case .pot(let key) = action { pickUpPot(key) }
+        case Key.one, Key.two, Key.three:
+            if inBoat {
+                Game.shared.save.baitDepth = [Key.one, Key.two, Key.three].firstIndex(of: key)!
+                toast("BAIT DEPTH: \(FishSpecies.depthNames[Game.shared.save.baitDepth])")
+            }
         case Key.q:
             let s = Game.shared.save.ownedSeeds
             if s.isEmpty { toast("NO SEEDS - BUY SOME AT THE MARKET") } else { Game.shared.save.seedIdx = (Game.shared.save.seedIdx + 1) % s.count }
@@ -1760,6 +2267,7 @@ final class MapScene: BaseScene {
         player.isHidden = false
         player.position = p
         playerDir = d
+        refreshSeasonArt(); refreshForage(); refreshFestival(); refreshPots()
         updateCamera()
     }
 

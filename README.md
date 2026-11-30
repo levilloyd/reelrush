@@ -15,7 +15,7 @@ A huge Stardew-style world (280×190 tiles): your **home, farm, boat shed and wo
 
 - **SPACE does the obvious thing** for whatever you're facing: fish, chop, till/plant/water/harvest, enter a door, talk.
 - **Energy:** working costs energy, 1.5× after 8 PM and 2× after midnight. Sleep or eat (backpack **I**) to recover.
-- **Fishing:** 118 species in 15 places.
+- **Fishing:** 152 species in 19 places.
   - Fish bite at realistic times, in their seasons and weather. Bigger fish fight harder. Fish slowly lose freshness unless refrigerated or frozen.
   - **Rods:** all-rounders (Twig → Legendary) plus specialists (Fly, Surf Caster, Deep Sea, Bayou Baitcaster, Ice) that are great in their waters and weaker elsewhere. Switch rods with **G** → ROD.
   - **Sharks:** eight sharks (Blacktip, Lemon, Leopard, Mako, Goblin, Whitetip, Tiger and the legendary Great White) roam the salt waters, but they only bite when a salt-water rod (Surf Caster or Deep Sea Rod) is equipped.
@@ -30,6 +30,15 @@ A huge Stardew-style world (280×190 tiles): your **home, farm, boat shed and wo
 - **Trailers:** a launched boat leaves the trailer empty. Drive back to the moored boat and press **E** to load it.
 - **Garage:** build one next to the boat shed (2500G, 40 timber, 20 stone) and pick which car to drive inside.
 - **Backpack:** 24 slots (each holds 99 of one thing; carried books use one each). Bigger backpacks at Hardware. Take fishing books from the bookshelf with **T** and read them anywhere from the bag. Storage chests hold timber, ore, food and anything else, as well as fish. Home Goods sells up to 4 freezers.
+- **Bait depth & trolling:** press **1 / 2 / 3** before casting for shallow, mid or deep bait - fish feed at their own depth (the books show it). In a motorboat press **T** to troll: cruise at a steady speed and strikes drop you straight into the fight.
+- **Crab pots:** buy at Bait & Tackle, face water and press **P**. Check them the next day for crayfish, crabs, shrimp and lobsters (each water has its own catch). **X** picks a pot up.
+- **Foraging:** seasonal finds appear around the valley each morning (morels, berries, chanterelles, hazelnuts, rose hips...), shells and sea glass on beaches, coconuts on Turtle Cay and cloudberries on Frostholm Isle.
+- **Newspaper:** the Valley Gazette arrives in your mailbox every morning: weather, what townsfolk want, fish in high and low demand, contests and festivals. Bait & Tackle also has a daily **fish of the day** that sells for triple.
+- **Ranger rank:** buying licenses and fishing legally earns trust. Ranks: Visitor, Local Angler (more warnings, fewer fines), Trusted Angler (may fish protected **Mirror Lake**), Honorary Ranger (20% off licenses, never fined).
+- **Town life:** villagers live in the back-lane homes, work in the shops from 8 to 5 and stroll in the evening. Knock on their doors at 2, 5 and 8 hearts for heart events.
+- **Festivals:** Spring Fair and Harvest Fair (twice a year, day 10 of spring and fall) with a Strength Test, Fishing Pond, Ring Toss, Lucky Wheel, Best Catch judging and a prize booth for star tokens. Midsummer Fishing Derby and Ice Fishing Festival are festival contests.
+- **Seasons:** the valley changes colour - spring blossom, deep summer green, autumn leaves and winter snow.
+- **Fish tank:** buy one at Home Goods and look inside to see your rarest catches swimming.
 - **Charters:** with a Pontoon, Trawler or Yacht, take clients out from the CHARTERS tab at Bait & Tackle. They pay per fish plus a big bonus, but keep every fish.
 - **Farming, timber, mining, cooking:** same as before.
   - New: at the **Workshop** you can weld bars onto timber to forge Copper/Iron/Gold axes, pickaxes and hoes.
@@ -44,9 +53,10 @@ A huge Stardew-style world (280×190 tiles): your **home, farm, boat shed and wo
 - **Town stores:** Bait & Tackle · Boutique · Market · Hardware · Home Goods · Auto Shop. Villagers with a **!** pay extra for things they need (also on the Town Board's HELP WANTED tab).
 - **Keys:** arrows/WASD move · SPACE act · E boat · C car · Q seed · I backpack · G gear · J journal · M map · ESC back
 
-## Fishing places (118 species)
+## Fishing places (152 species)
 - **Land spots:** Mossy Pond · Pinecrest Lake · Willow River · Frostpeak Stream · Murky Marsh · Coral Bay · Sunset Lagoon · Glacier Tarn · **Misty Falls** (waterfall pool) and **Ember Springs** (hot spring) in the northern highlands · Crystal Cavern (in the mine).
 - **Deep-sea spots:** Deep Sea Pier (from the end of the pier) · **Kelp Forest** and **Abyssal Trench** far offshore (boat only, needs a Trawler or Yacht).
+- **Far seas (Trawler or Yacht):** cold **Frost Sea** around snowy Frostholm Isle in the north, temperate **Driftwood Banks** around Gull Rock in the middle, and the warm **Turquoise Shallows** around Turtle Cay in the south - each with its own real fish species.
 - **Paradise Isle:** a tropical island far out to sea.
   - Sail there (Trawler or Yacht), press **E** at the shore to go ashore, explore the palms and fish the **Coral Atoll** lagoon for rare fish only.
   - Your boat stays moored at the shore; walk back to it and press **E** to sail home.

@@ -54,7 +54,7 @@ struct Plot: Codable {
 
 // MARK: - Goods
 
-enum GoodCat: String { case produce, seed, timber, ore, gem, bar, dish, food, tool }
+enum GoodCat: String { case produce, seed, timber, ore, gem, bar, dish, food, tool, shellfish, forage }
 
 struct Good {
     let id: String
@@ -99,6 +99,33 @@ struct Good {
             Good(id: "gift.pendant", name: "Promise Pendant", cat: .tool, price: 3000, c1: 0x5AE8FF, c2: 0xFFD23A, energy: 0),
             Good(id: "tool.welder", name: "Welding Machine", cat: .tool, price: 2000, c1: 0x5A6A8A, c2: 0xFFD23A, energy: 0),
             Good(id: "tool.striker", name: "Flint & Steel", cat: .tool, price: 0, c1: 0x8AA0C8, c2: 0x5A5A64, energy: 0),
+            Good(id: "tool.crabpot", name: "Crab Pot", cat: .tool, price: 250, c1: 0x8A6A3A, c2: 0x5A5A64, energy: 0),
+            // Crab-pot catches
+            Good(id: "shell.crayfish", name: "Crayfish", cat: .shellfish, price: 30, c1: 0xA8442A, c2: 0x6A2A1A, energy: 12),
+            Good(id: "shell.mussel", name: "Blue Mussel", cat: .shellfish, price: 25, c1: 0x2A2A4A, c2: 0x5A6A9A, energy: 10),
+            Good(id: "shell.bluecrab", name: "Blue Crab", cat: .shellfish, price: 60, c1: 0x3A6AB8, c2: 0xE8823A, energy: 18),
+            Good(id: "shell.dungeness", name: "Dungeness Crab", cat: .shellfish, price: 90, c1: 0xA8603A, c2: 0xE8C89A, energy: 22),
+            Good(id: "shell.shrimp", name: "Pink Shrimp", cat: .shellfish, price: 40, c1: 0xF2A0A0, c2: 0xC86A6A, energy: 12),
+            Good(id: "shell.lobster", name: "American Lobster", cat: .shellfish, price: 180, c1: 0x3A4A3A, c2: 0xC83A2A, energy: 30),
+            Good(id: "shell.snowcrab", name: "Snow Crab", cat: .shellfish, price: 140, c1: 0xE87A4A, c2: 0xF2E0C8, energy: 26),
+            Good(id: "shell.spiny", name: "Caribbean Spiny Lobster", cat: .shellfish, price: 160, c1: 0xC87A3A, c2: 0xF2D8A0, energy: 28),
+            // Foraged finds
+            Good(id: "forage.morel", name: "Morel Mushroom", cat: .forage, price: 70, c1: 0xB89A6A, c2: 0xE8DCC0, energy: 15),
+            Good(id: "forage.ramps", name: "Wild Garlic", cat: .forage, price: 30, c1: 0x5AAA3A, c2: 0xF2F0E8, energy: 10),
+            Good(id: "forage.dandelion", name: "Dandelion", cat: .forage, price: 15, c1: 0xFFD23A, c2: 0x5AAA3A, energy: 8),
+            Good(id: "forage.fiddlehead", name: "Fiddlehead Fern", cat: .forage, price: 35, c1: 0x6ABA3A, c2: 0x3A7A2A, energy: 10),
+            Good(id: "forage.strawberry", name: "Wild Strawberries", cat: .forage, price: 40, c1: 0xE83A4A, c2: 0x5AAA3A, energy: 14),
+            Good(id: "forage.elderflower", name: "Elderflower", cat: .forage, price: 25, c1: 0xF4F0DC, c2: 0x5A8A3A, energy: 6),
+            Good(id: "forage.chanterelle", name: "Chanterelle", cat: .forage, price: 80, c1: 0xF2A83A, c2: 0xE8C86A, energy: 16),
+            Good(id: "forage.blackberry", name: "Wild Blackberries", cat: .forage, price: 30, c1: 0x3A1A4A, c2: 0x5AAA3A, energy: 12),
+            Good(id: "forage.hazelnut", name: "Hazelnuts", cat: .forage, price: 45, c1: 0xA86A3A, c2: 0x6A8A3A, energy: 14),
+            Good(id: "forage.porcini", name: "Porcini", cat: .forage, price: 95, c1: 0x8A5A3A, c2: 0xF0E0C0, energy: 18),
+            Good(id: "forage.rosehip", name: "Rose Hips", cat: .forage, price: 30, c1: 0xD83A2A, c2: 0x3A5A2A, energy: 8),
+            Good(id: "forage.velvetshank", name: "Velvet Shank", cat: .forage, price: 55, c1: 0xE89A3A, c2: 0x5A3A2A, energy: 12),
+            Good(id: "forage.cockle", name: "Cockle Shell", cat: .forage, price: 20, c1: 0xF2E0C8, c2: 0xC8A07A, energy: 0),
+            Good(id: "forage.seaglass", name: "Sea Glass", cat: .forage, price: 50, c1: 0x7AE8C8, c2: 0xC8F8E8, energy: 0),
+            Good(id: "forage.coconut", name: "Coconut", cat: .forage, price: 60, c1: 0x6A4A2A, c2: 0xF4F0E8, energy: 20),
+            Good(id: "forage.cloudberry", name: "Cloudberries", cat: .forage, price: 90, c1: 0xF2A83A, c2: 0x5A8A3A, energy: 16),
         ]
         for c in Crop.all {
             g.append(Good(id: c.produceID, name: c.name, cat: .produce, price: c.sell, c1: c.fruit, c2: c.leaf, energy: max(8, c.sell / 5)))
@@ -240,7 +267,8 @@ enum Romance {
         switch Good.byID[id]?.cat {
         case .dish: return 5
         case .gem: return 4
-        case .food, .produce, .bar: return 3
+        case .food, .produce, .bar, .shellfish: return 3
+        case .forage: return 2
         default: return 1
         }
     }
@@ -360,7 +388,7 @@ struct Charter: Codable {
     /// Today's charter offers (same for the whole day).
     static func offers(day: Int) -> [Charter] {
         var rng = SeededRNG(seed: UInt64(day * 7_919 + 17))
-        let waters: [Habitat] = [.lake, .river, .ocean, .lagoon, .deepSea, .pond, .swamp, .alpine, .kelp, .trench]
+        let waters: [Habitat] = [.lake, .river, .ocean, .lagoon, .deepSea, .pond, .swamp, .alpine, .kelp, .trench, .northSea, .southSea, .midSea]
         return (0..<3).map { i in
             let w = waters[Int.random(in: 0..<waters.count, using: &rng)]
             let target = Int.random(in: 3...7, using: &rng)

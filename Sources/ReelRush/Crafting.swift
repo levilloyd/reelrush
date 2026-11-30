@@ -154,7 +154,7 @@ final class InventoryScene: BaseScene {
     /// Goods by id, then carried books as "book:<habitat>".
     private var ids: [String] {
         let s = Game.shared.save
-        let order: [GoodCat] = [.food, .dish, .produce, .timber, .ore, .gem, .bar, .seed, .tool]
+        let order: [GoodCat] = [.food, .dish, .produce, .forage, .shellfish, .timber, .ore, .gem, .bar, .seed, .tool]
         return Good.all.filter { s.count($0.id) > 0 }.sorted {
             (order.firstIndex(of: $0.cat)!, $0.name) < (order.firstIndex(of: $1.cat)!, $1.name)
         }.map { $0.id } + s.bagBooks.map { "book:" + $0 }

@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Habitats
 
 enum Habitat: String, CaseIterable, Codable {
-    case pond, lake, river, stream, swamp, ocean, lagoon, deepSea, alpine, cavern, waterfall, hotspring, kelp, trench, atoll
+    case pond, lake, river, stream, swamp, ocean, lagoon, deepSea, alpine, cavern, waterfall, hotspring, kelp, trench, atoll, northSea, southSea, mirrorLake, midSea
 
     var displayName: String {
         switch self {
@@ -22,6 +22,10 @@ enum Habitat: String, CaseIterable, Codable {
         case .kelp: return "Kelp Forest"
         case .trench: return "Abyssal Trench"
         case .atoll: return "Coral Atoll"
+        case .northSea: return "Cold Sea"
+        case .southSea: return "Warm Sea"
+        case .mirrorLake: return "Lake"
+        case .midSea: return "Temperate Sea"
         }
     }
 
@@ -42,6 +46,10 @@ enum Habitat: String, CaseIterable, Codable {
         case .kelp: return "Kelp Forest"
         case .trench: return "Abyssal Trench"
         case .atoll: return "Coral Atoll"
+        case .northSea: return "Frost Sea"
+        case .southSea: return "Turquoise Shallows"
+        case .mirrorLake: return "Mirror Lake"
+        case .midSea: return "Driftwood Banks"
         }
     }
 
@@ -62,12 +70,22 @@ enum Habitat: String, CaseIterable, Codable {
         case .kelp: return PColor(0x1E5A6A)
         case .trench: return PColor(0x0E1A40)
         case .atoll: return PColor(0x3AE0D8)
+        case .northSea: return PColor(0x2E5A78)
+        case .southSea: return PColor(0x2AB8C8)
+        case .mirrorLake: return PColor(0x4A9AC8)
+        case .midSea: return PColor(0x2A6AA0)
         }
     }
 
     var isFresh: Bool { Habitat.fresh.contains(self) }
-    static let fresh: Set<Habitat> = [.pond, .lake, .river, .stream, .swamp, .alpine, .waterfall, .hotspring]
-    static let salt: Set<Habitat> = [.ocean, .lagoon, .deepSea, .kelp, .trench, .atoll]
+    static let fresh: Set<Habitat> = [.pond, .lake, .river, .stream, .swamp, .alpine, .waterfall, .hotspring, .mirrorLake]
+    static let salt: Set<Habitat> = [.ocean, .lagoon, .deepSea, .kelp, .trench, .atoll, .northSea, .southSea, .midSea]
+    /// Open-sea zones only a boat can reach.
+    static let offshore: Set<Habitat> = [.kelp, .trench]
+    /// Waters you fish from an island you have to sail to.
+    static let islandOnly: Set<Habitat> = [.atoll, .northSea, .southSea, .midSea]
+    /// Protected water: the rangers only let trusted anglers fish here.
+    static let protected: Set<Habitat> = [.mirrorLake]
 }
 
 // MARK: - Calendar
@@ -263,6 +281,14 @@ struct FishSpecies {
     let rainOnly: Bool
     /// Sharks only bite for anglers using a salt-water rod.
     var isShark: Bool { shape == .shark }
+    /// Where it feeds: 0 near the surface, 1 mid-water, 2 near the bottom.
+    var depth: Int {
+        if shape == .shark || shape == .sword { return 1 }
+        return behavior == .floater ? 0 : (behavior == .sinker ? 2 : 1)
+    }
+    static let depthNames = ["SHALLOW", "MID", "DEEP"]
+    /// How much bait depth matters: right depth, one off, two off.
+    static let depthFactor = [1.7, 1.0, 0.45]
 
     var seasonLabel: String {
         seasons.count == 4 ? "ALL YEAR" : Season.allCases.filter { seasons.contains($0) }.map { ["SPR", "SUM", "FALL", "WIN"][$0.rawValue] }.joined(separator: "/")
@@ -413,6 +439,44 @@ struct FishSpecies {
         f("whitetip", "Oceanic Whitetip", .atoll, .rare, 200...300, 300, 0.82, .darter, .shark, .plain, 0x6A6A5A, 0xE8E8E0, 0xF4F4F4, .day, "PSFW"),
         f("tigershark", "Tiger Shark", .atoll, .rare, 250...450, 280, 0.84, .sinker, .shark, .stripes, 0x6A7A6A, 0xE8E8E0, 0x3A4A3A, .night, "SF"),
         f("islandspirit", "Black Marlin", .atoll, .legendary, 250...450, 1200, 0.95, .mixed, .sword, .spots, 0x1A2A4A, 0xE8EEF4, 0x3A5A9A, .night, "PSFW"),
+        // Frost Sea around Frostholm Isle (cold northern water)
+        f("herring", "Atlantic Herring", .northSea, .common, 20...35, 10, 0.18, .smooth, .long, .plain, 0x5A7A98, 0xE8EEF2, 0x3A5A78, .allDay, "PSFW"),
+        f("capelin", "Capelin", .northSea, .common, 12...20, 9, 0.15, .darter, .long, .plain, 0x6A8A7A, 0xE8F0EC, 0x3A5A4A, .dawnDusk, "PSW"),
+        f("pollock", "Atlantic Pollock", .northSea, .common, 40...90, 16, 0.30, .smooth, .normal, .plain, 0x4A6A4A, 0xD8E0D0, 0x2A3A2A, .allDay, "FW"),
+        f("arcticcod", "Arctic Cod", .northSea, .uncommon, 20...40, 40, 0.45, .sinker, .normal, .spots, 0x8A8A70, 0xEEEAD8, 0x5A5A44, .night, "PFW"),
+        f("lumpfish", "Lumpfish", .northSea, .uncommon, 25...50, 45, 0.45, .floater, .round, .spots, 0x5A7A4A, 0xC8D0A0, 0x3A4A2A, .day, "PW"),
+        f("wolffish", "Atlantic Wolffish", .northSea, .rare, 80...140, 150, 0.76, .sinker, .long, .stripes, 0x6A6A78, 0xB8B8C0, 0x3A3A48, .night, "FW"),
+        f("greenlandhalibut", "Greenland Halibut", .northSea, .rare, 60...110, 160, 0.74, .sinker, .round, .plain, 0x4A4038, 0x6A5A4A, 0x2A2420, .allDay, "PW"),
+        f("greenlandshark", "Greenland Shark", .northSea, .legendary, 300...550, 1400, 0.96, .sinker, .shark, .plain, 0x5A5E66, 0x8A8E96, 0x3A3E46, .night, "FW"),
+        f("seaperch", "Atlantic Redfish", .northSea, .legendary, 40...60, 700, 0.90, .mixed, .normal, .spots, 0xD84A3A, 0xF8C0A8, 0xA82A1A, .night, "W"),
+        // Turquoise Shallows around Turtle Cay (warm southern water)
+        f("yellowtail", "Yellowtail Snapper", .southSea, .common, 25...45, 14, 0.25, .darter, .normal, .stripes, 0x8AA0C8, 0xF0F0F8, 0xF2D23A, .day, "PSFW"),
+        f("hogfish", "Hogfish", .southSea, .common, 30...60, 16, 0.28, .smooth, .tall, .plain, 0xE8A07A, 0xFFE0C8, 0xC8603A, .day, "PSF"),
+        f("spanishmack", "Spanish Mackerel", .southSea, .common, 30...60, 15, 0.30, .darter, .long, .spots, 0x5A8AB8, 0xEEF2F8, 0xE8C83A, .dawnDusk, "SF"),
+        f("cobia", "Cobia", .southSea, .uncommon, 70...150, 70, 0.58, .smooth, .long, .stripes, 0x4A3A2A, 0xE8E0D0, 0x2A2018, .day, "SF"),
+        f("wahoo", "Wahoo", .southSea, .uncommon, 90...170, 80, 0.62, .darter, .long, .stripes, 0x3A5A9A, 0xE0E8F4, 0x2A3A6A, .dawnDusk, "FW"),
+        f("permit", "Permit", .southSea, .rare, 50...100, 170, 0.76, .mixed, .tall, .plain, 0xB8C0C8, 0xF4F4F4, 0x3A3A44, .day, "PS"),
+        f("tarpon", "Tarpon", .southSea, .rare, 120...220, 200, 0.80, .darter, .normal, .plain, 0xA8B8C8, 0xF4F8FC, 0x4A5A6A, .dawnDusk, "SF"),
+        f("hammerhead", "Great Hammerhead", .southSea, .rare, 300...500, 300, 0.84, .darter, .shark, .plain, 0x7A848E, 0xEEF0F2, 0x4A525A, .day, "SF"),
+        f("goliath", "Goliath Grouper", .southSea, .legendary, 180...250, 1300, 0.95, .sinker, .round, .spots, 0x6A5A3A, 0xC8B890, 0x3A3020, .night, "S"),
+        // Driftwood Banks around Gull Rock (temperate water between the cold and warm seas)
+        f("bluefish", "Bluefish", .midSea, .common, 30...70, 14, 0.30, .darter, .normal, .plain, 0x4A7A9A, 0xE8EEF2, 0x2A4A6A, .dawnDusk, "SF"),
+        f("blackseabass", "Black Sea Bass", .midSea, .common, 20...45, 13, 0.25, .sinker, .normal, .spots, 0x2A2A34, 0x6A6A78, 0x3A4A8A, .day, "PSF"),
+        f("scup", "Scup", .midSea, .common, 15...35, 9, 0.18, .smooth, .tall, .plain, 0xB8A8A0, 0xF0E8E0, 0x7A6A62, .day, "PSF"),
+        f("tautog", "Tautog", .midSea, .uncommon, 30...60, 38, 0.48, .sinker, .normal, .plain, 0x4A4038, 0x8A7A6A, 0x2A2420, .day, "PFW"),
+        f("weakfish", "Weakfish", .midSea, .uncommon, 30...70, 40, 0.45, .smooth, .long, .spots, 0x8A9A6A, 0xF0ECE0, 0xC8B04A, .night, "PS"),
+        f("bonito", "Atlantic Bonito", .midSea, .uncommon, 40...75, 45, 0.55, .darter, .normal, .stripes, 0x2A4A7A, 0xE8ECF2, 0x1A2A4A, .dawnDusk, "SF"),
+        f("porbeagle", "Porbeagle", .midSea, .rare, 150...250, 260, 0.82, .darter, .shark, .plain, 0x4A5A6A, 0xEEF0F2, 0x2A3A4A, .night, "FW"),
+        f("opah", "Opah", .midSea, .legendary, 100...150, 1100, 0.94, .floater, .round, .spots, 0xC83A4A, 0xF0B0B8, 0xE84A3A, .day, "PSFW"),
+        // Mirror Lake (protected - ranger rank needed)
+        f("cisco", "Cisco", .mirrorLake, .common, 20...40, 10, 0.18, .smooth, .normal, .plain, 0x8AA0B0, 0xEEF2F6, 0x5A6A7A, .allDay, "PFW"),
+        f("whitebass", "White Bass", .mirrorLake, .common, 25...40, 12, 0.25, .darter, .normal, .stripes, 0xC8CCD0, 0xF4F4F4, 0x5A5A64, .dawnDusk, "PS"),
+        f("redear", "Redear Sunfish", .mirrorLake, .common, 15...28, 9, 0.18, .smooth, .round, .spots, 0x7A8A4A, 0xF2D08A, 0xC83A2A, .day, "SF"),
+        f("sauger", "Sauger", .mirrorLake, .uncommon, 30...50, 34, 0.45, .sinker, .long, .spots, 0xA8905A, 0xEEE4C8, 0x5A4A2A, .night, "FW"),
+        f("shortnosegar", "Shortnose Gar", .mirrorLake, .uncommon, 50...80, 36, 0.48, .darter, .long, .spots, 0x7A7A4A, 0xE0DAB0, 0x3A3A22, .day, "S"),
+        f("paddlefish", "Paddlefish", .mirrorLake, .rare, 120...200, 180, 0.78, .floater, .long, .plain, 0x6A7A88, 0xDCE4EA, 0x3A4A58, .day, "PS"),
+        f("buffalo", "Bigmouth Buffalo", .mirrorLake, .rare, 60...110, 120, 0.70, .sinker, .normal, .plain, 0x6A5A3A, 0xD8C8A0, 0x3A3020, .night, "SF"),
+        f("tigermuskie", "Tiger Muskellunge", .mirrorLake, .legendary, 100...150, 900, 0.94, .darter, .long, .stripes, 0x8A8A4A, 0xEEEAC8, 0x3A3A1A, .dawnDusk, "F"),
     ]
 
     static let byID: [String: FishSpecies] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
@@ -450,9 +514,9 @@ struct FishSpecies {
     }
 
     /// Probability of each species biting right now (sums to 1).
-    static func chances(_ h: Habitat, luck: Double, minutes: Double, weather: Weather, day: Int, saltRod: Bool = false) -> [(FishSpecies, Double)] {
+    static func chances(_ h: Habitat, luck: Double, minutes: Double, weather: Weather, day: Int, saltRod: Bool = false, depth: Int = 1) -> [(FishSpecies, Double)] {
         let pool = biting(h, saltRod: saltRod)
-        let w = weights(pool, luck: luck, weather: weather, minutes: minutes, day: day)
+        let w = weights(pool, luck: luck, weather: weather, minutes: minutes, day: day, depth: depth)
         let total = max(0.0001, w.reduce(0, +))
         return zip(pool, w).map { ($0, $1 / total) }
     }
@@ -461,7 +525,7 @@ struct FishSpecies {
     /// however few other fish are biting or how lucky your gear is.
     static let legendaryCap = 0.012, legendaryStormCap = 0.025
 
-    private static func weights(_ pool: [FishSpecies], luck: Double, weather: Weather, minutes: Double, day: Int) -> [Double] {
+    private static func weights(_ pool: [FishSpecies], luck: Double, weather: Weather, minutes: Double, day: Int, depth: Int = 1) -> [Double] {
         var ws: [Double] = pool.map {
             var w: Double
             switch $0.rarity {
@@ -476,7 +540,7 @@ struct FishSpecies {
             case .fog: if $0.rarity == .rare { w *= 1.3 } else if $0.rarity == .uncommon { w *= 1.2 }
             default: break
             }
-            return w * $0.eagerness(minutes: minutes, weather: weather, day: day)
+            return w * $0.eagerness(minutes: minutes, weather: weather, day: day) * depthFactor[min(2, abs($0.depth - depth))]
         }
         let cap = weather == .storm ? legendaryStormCap : legendaryCap
         let legend = zip(pool, ws).filter { $0.0.rarity == .legendary }.reduce(0.0) { $0 + $1.1 }
@@ -489,9 +553,9 @@ struct FishSpecies {
         return ws
     }
 
-    static func pick(for h: Habitat, luck: Double, minutes: Double, weather: Weather, day: Int, allowLegendary: Bool = true, saltRod: Bool = false) -> FishSpecies {
+    static func pick(for h: Habitat, luck: Double, minutes: Double, weather: Weather, day: Int, allowLegendary: Bool = true, saltRod: Bool = false, depth: Int = 1) -> FishSpecies {
         let pool = biting(h, saltRod: saltRod).filter { allowLegendary || $0.rarity != .legendary }
-        let weights = self.weights(pool, luck: luck, weather: weather, minutes: minutes, day: day)
+        let weights = self.weights(pool, luck: luck, weather: weather, minutes: minutes, day: day, depth: depth)
         let total = weights.reduce(0, +)
         guard total > 0 else { return pool[0] }
         var roll = Double.random(in: 0..<total)
@@ -529,7 +593,16 @@ enum Market {
         if season == .winter { m *= 1.1 }
         let sid = s.id.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }
         m *= 1 + (hrand(day, sid, 77) * 0.3 - 0.15)
+        if s.id == fishOfDay(day).id { m *= 3 }
         return m
+    }
+
+    /// Bait & Tackle's fish of the day: an in-season, non-legendary catch that sells for triple.
+    static func fishOfDay(_ day: Int) -> FishSpecies {
+        let season = GameCalendar.season(day)
+        let pool = FishSpecies.all.filter { $0.rarity != .legendary && $0.habitat != .cavern && $0.seasons.contains(season) && !$0.isShark }
+        var rng = SeededRNG(seed: UInt64(day * 4_241 + 99))
+        return pool[Int.random(in: 0..<pool.count, using: &rng)]
     }
 
     static func price(_ c: CaughtFish, day: Int, sellBonus: Double) -> Int {
@@ -559,7 +632,8 @@ struct Rod {
     func stats(_ h: Habitat, season: Season) -> (bar: Double, reel: Double, luck: Double, special: Bool?) {
         guard let spec = specialty else { return (barSize, reelSpeed, luck, nil) }
         let good = spec.contains(h) || (winter && season == .winter)
-        return good ? (barSize + 0.08, reelSpeed * 1.2, luck + 0.06, true) : (barSize - 0.04, reelSpeed * 0.9, luck, false)
+        // In their home waters specialists out-fish even the Legendary Rod; elsewhere they're weaker.
+        return good ? (barSize + 0.13, reelSpeed * 1.3, luck + 0.16, true) : (barSize - 0.04, reelSpeed * 0.9, luck, false)
     }
 
     static let all: [Rod] = [
@@ -571,13 +645,13 @@ struct Rod {
         Rod(name: "Fly Rod", price: 900, barSize: 0.27, reelSpeed: 1.1, luck: 0.06, blurb: "Delicate casts for trout water.", color: 0x6AC85A,
             specialty: [.stream, .river, .alpine], specialtyLabel: "STREAMS, RIVERS & ALPINE"),
         Rod(name: "Surf Caster", price: 1100, barSize: 0.28, reelSpeed: 1.12, luck: 0.06, blurb: "Long casts past the breakers. Lands sharks!", color: 0x3AC8C8,
-            specialty: [.ocean, .lagoon], specialtyLabel: "OCEAN & LAGOON"),
+            specialty: [.ocean, .lagoon, .southSea], specialtyLabel: "OCEAN, LAGOON & WARM SEA"),
         Rod(name: "Deep Sea Rod", price: 2400, barSize: 0.30, reelSpeed: 1.18, luck: 0.1, blurb: "Built to winch up giants - even sharks!", color: 0x2A3A8A,
-            specialty: [.deepSea, .ocean], specialtyLabel: "DEEP SEA & OCEAN"),
+            specialty: [.deepSea, .ocean, .northSea, .midSea], specialtyLabel: "DEEP, COLD & TEMPERATE SEAS"),
         Rod(name: "Bayou Baitcaster", price: 700, barSize: 0.27, reelSpeed: 1.1, luck: 0.05, blurb: "Hauls bass out of the weeds.", color: 0x7A8A3A,
-            specialty: [.swamp, .pond, .lake], specialtyLabel: "SWAMP, POND & LAKE"),
+            specialty: [.swamp, .pond, .lake, .mirrorLake], specialtyLabel: "SWAMP, POND & LAKES"),
         Rod(name: "Ice Rod", price: 1400, barSize: 0.28, reelSpeed: 1.12, luck: 0.07, blurb: "Short and stiff for cold, dark water.", color: 0xBFE8F5,
-            specialty: [.alpine, .cavern], winter: true, specialtyLabel: "ALPINE, CAVERN & ANY WATER IN WINTER"),
+            specialty: [.alpine, .cavern, .northSea], winter: true, specialtyLabel: "ALPINE, CAVERN, COLD SEA & ANY WINTER WATER"),
     ]
 }
 
@@ -635,6 +709,14 @@ enum License: String, CaseIterable, Codable {
     var fine: Int { [150, 300, 250][index] }
     var needFor: String { ["FISHING", "DRIVING A MOTORBOAT", "DRIVING"][index] }
     private var index: Int { License.allCases.firstIndex(of: self)! }
+}
+
+/// Ranger ranks: trust unlocks protected waters and friendlier wardens.
+enum Ranger {
+    static let names = ["VISITOR", "LOCAL ANGLER", "TRUSTED ANGLER", "HONORARY RANGER"]
+    static let thresholds = [0, 5, 15, 30]
+    static func rank(_ trust: Int) -> Int { thresholds.lastIndex { trust >= $0 } ?? 0 }
+    static let protectedRank = 2
 }
 
 enum GarageCost {
@@ -762,6 +844,8 @@ struct GearItem {
                  effect: Effect(bite: 0.8, cond: .snow), c1: 0xC83A3A, c2: 0xF0F0F0, style: HatStyle.beanie.rawValue),
         GearItem(id: "hat.lucky", name: "Lucky Cap", slot: .hat, price: 800, uses: 0, perk: "+5% luck everywhere.",
                  effect: Effect(luck: 0.05), c1: 0x2E9A3A, c2: 0xFFD23A, style: HatStyle.cap.rawValue),
+        GearItem(id: "hat.fair", name: "Festival Cap", slot: .hat, price: 0, uses: 0, perk: "A fair prize: +3% luck and bites 5% faster.",
+                 effect: Effect(bite: 0.95, luck: 0.03), c1: 0xE84A6A, c2: 0xFFD23A, style: HatStyle.cap.rawValue),
         GearItem(id: "hat.wizard", name: "Wizard Hat", slot: .hat, price: 3000, uses: 0, perk: "At night: +10% luck.",
                  effect: Effect(luck: 0.1, cond: .night), c1: 0x5A3AA8, c2: 0xFFD23A, style: HatStyle.wizard.rawValue),
         // Shirts
@@ -846,6 +930,9 @@ struct Competition {
         Competition(id: "c.marsh", name: "Marsh Monster Hunt", habitat: .swamp, season: .fall, dayOfSeason: 14, goal: .weight, fee: 120),
         Competition(id: "c.cod", name: "Ice-Cold Cod-Off", habitat: .deepSea, season: .winter, dayOfSeason: 7, goal: .weight, fee: 150),
         Competition(id: "c.pond", name: "Pond Masters", habitat: .pond, season: .winter, dayOfSeason: 14, goal: .most, fee: 80),
+        // Festival contests (see Festival)
+        Competition(id: "c.derby", name: "Midsummer Fishing Derby", habitat: .lake, season: .summer, dayOfSeason: 10, goal: .biggest, fee: 200),
+        Competition(id: "c.ice", name: "Ice Fishing Festival", habitat: .alpine, season: .winter, dayOfSeason: 10, goal: .most, fee: 100),
     ]
 
     static let byID: [String: Competition] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
@@ -1031,6 +1118,23 @@ struct SaveData: Codable {
     var garageBuilt = false
     /// Backpack size in slots. Each kind of item uses one slot per stack of `stackSize`; each carried book uses one.
     var bagSlots = 24
+    /// How deep the bait sits: 0 shallow, 1 mid, 2 deep.
+    var baitDepth = 1
+    /// Last day the morning paper was read (the mailbox flag is up until then).
+    var paperReadDay = 0
+    /// Crab pots in the water: tile key -> day it was last emptied.
+    var crabPots: [String: Int] = [:]
+    /// Forage spots already picked today ("x,y").
+    var foraged: [String] = []
+    var foragedDay = 0
+    /// Heart events already seen ("villager.hearts").
+    var heartEvents: [String] = []
+    /// Ranger trust: earned by buying licenses and fishing legally, lost to fines.
+    var rangerTrust = 0
+    var licensedCatches = 0
+    /// Star tokens won at the fair, and the fair day your fish was last judged.
+    var fairTokens = 0
+    var fairJudgedDay = 0
     /// Fishing books (habitat raw values) carried in the backpack.
     var bagBooks: [String] = []
     /// Non-fish things kept in the storage chests (timber, ore, food...).
@@ -1115,6 +1219,16 @@ struct SaveData: Codable {
         fuel = try c.decodeIfPresent([String: Double].self, forKey: .fuel) ?? [:]
         garageBuilt = try c.decodeIfPresent(Bool.self, forKey: .garageBuilt) ?? false
         bagSlots = try c.decodeIfPresent(Int.self, forKey: .bagSlots) ?? 24
+        baitDepth = try c.decodeIfPresent(Int.self, forKey: .baitDepth) ?? 1
+        paperReadDay = try c.decodeIfPresent(Int.self, forKey: .paperReadDay) ?? 0
+        crabPots = try c.decodeIfPresent([String: Int].self, forKey: .crabPots) ?? [:]
+        foraged = try c.decodeIfPresent([String].self, forKey: .foraged) ?? []
+        foragedDay = try c.decodeIfPresent(Int.self, forKey: .foragedDay) ?? 0
+        heartEvents = try c.decodeIfPresent([String].self, forKey: .heartEvents) ?? []
+        rangerTrust = try c.decodeIfPresent(Int.self, forKey: .rangerTrust) ?? 0
+        licensedCatches = try c.decodeIfPresent(Int.self, forKey: .licensedCatches) ?? 0
+        fairTokens = try c.decodeIfPresent(Int.self, forKey: .fairTokens) ?? 0
+        fairJudgedDay = try c.decodeIfPresent(Int.self, forKey: .fairJudgedDay) ?? 0
         bagBooks = try c.decodeIfPresent([String].self, forKey: .bagBooks) ?? []
         chestItems = try c.decodeIfPresent([String: Int].self, forKey: .chestItems) ?? [:]
     }
@@ -1125,9 +1239,20 @@ struct SaveData: Codable {
     /// Days of validity left (0 = expired or never bought).
     func licenseDaysLeft(_ l: License) -> Int { max(0, (licenses[l.rawValue] ?? 0) - day) }
 
-    /// Buys or renews a license. Renewing early adds the time on top of what's left.
+    /// Buys or renews a license. Renewing early adds the time on top of what's left. The rangers notice.
     mutating func buyLicense(_ l: License) {
         licenses[l.rawValue] = max(day, licenses[l.rawValue] ?? 0) + l.days
+        rangerTrust += 3
+    }
+
+    var rangerRank: Int { Ranger.rank(rangerTrust) }
+    func licensePrice(_ l: License) -> Int { rangerRank >= 3 ? l.price * 4 / 5 : l.price }
+
+    /// A fish landed with a valid license: every 10 of them earns a point of trust.
+    mutating func noteLegalCatch() {
+        guard hasLicense(.fishing) else { return }
+        licensedCatches += 1
+        if licensedCatches % 10 == 0 { rangerTrust += 1 }
     }
 
     func fuelLevel(_ id: String) -> Double { fuel[id] ?? 1 }

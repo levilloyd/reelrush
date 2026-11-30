@@ -118,6 +118,49 @@ func runSnapshots(view: SKView, dir: String) {
         game.mapScene.debugWalk(to: w.center(128, 77), facing: .down)
     }))
 
+    steps.append(("60_newspaper", { game.save.day = 10; present(NewspaperScene(size: Game.sceneSize)) }))
+    steps.append(("61_fair_town", {
+        game.save.day = 10; setTime(11, .sunny)
+        present(game.mapScene)
+        game.mapScene.debugWalk(to: game.mapScene.world.center(129, 86), facing: .up)
+    }))
+    steps.append(("62_fair_strength_tent", { game.save.coins = 5000; present(FairScene.booth(0)) }))
+    steps.append(("62b_fair_strength_swing", { (view.scene as? FairScene)?.keyPressed(Key.space) }))
+    steps.append(("62c_fair_pond", { present(FairScene.booth(1)) }))
+    steps.append(("62d_fair_rings", { present(FairScene.booth(2)) }))
+    steps.append(("62e_fair_wheel", { game.save.fairTokens = 80; present(FairScene.booth(3)) }))
+    steps.append(("62f_fair_judging", {
+        game.save.cooler = [CaughtFish(id: "tigermuskie", size: 140, value: 900)]
+        present(FairScene.booth(4))
+    }))
+    steps.append(("62g_fair_prizes", { present(FairScene.booth(5)) }))
+    steps.append(("63_aquarium", {
+        for sp in FishSpecies.all.prefix(40) { game.save.records[sp.id] = FishRecord(count: 1, best: sp.maxSize) }
+        present(AquariumScene(size: Game.sceneSize))
+    }))
+    steps.append(("64_winter_home", {
+        game.save.day = 45; setTime(12, .snow)
+        present(game.mapScene)
+        game.mapScene.placeAtHome()
+    }))
+    steps.append(("65_frost_isle", {
+        game.save.day = 45; setTime(12, .cloudy)
+        present(game.mapScene)
+        game.mapScene.debugWalk(to: game.mapScene.world.center(320, 168), facing: .down)
+    }))
+    steps.append(("66_fall_forage", {
+        game.save.day = 30; setTime(10, .sunny)
+        present(game.mapScene)
+        game.mapScene.debugWalk(to: game.mapScene.world.center(138, 128), facing: .up)
+    }))
+    steps.append(("67_fish_frost_sea", { setTime(9, .snow); present(FishingScene(habitat: .northSea, boat: nil, school: false)) }))
+    steps.append(("68_fish_gull_rock", { setTime(9, .sunny); present(FishingScene(habitat: .midSea, boat: nil, school: false)) }))
+    steps.append(("69_town_evening", {
+        game.save.day = 3; setTime(19, .sunny)
+        present(game.mapScene)
+        game.mapScene.debugWalk(to: game.mapScene.world.center(128, 85), facing: .down)
+    }))
+
     func run(_ i: Int) {
         guard i < steps.count else { NSApp.terminate(nil); return }
         steps[i].1()

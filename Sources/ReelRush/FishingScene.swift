@@ -85,6 +85,9 @@ final class FishingScene: BaseScene {
     private var lightningTimer = 5.0
     private var shownWeather: Weather?
 
+    /// Set when a trolling line got a strike: the scene opens straight into the fight, then returns to the boat.
+    var trollStrike: FishSpecies?
+
     init(habitat: Habitat, boat: Boat?, school: Bool) {
         self.habitat = habitat
         self.boat = boat
@@ -138,7 +141,7 @@ final class FishingScene: BaseScene {
         buildUI()
         buildReelPanel()
         updateAtmosphere(0)
-        startAiming()
+        if let t = trollStrike { beginTrollFight(t) } else { startAiming() }
         if school { bubbles() }
         if habitat == .hotspring {
             run(.repeatForever(.sequence([.run { [weak self] in
@@ -271,7 +274,7 @@ final class FishingScene: BaseScene {
 
         // Far scenery
         switch habitat {
-        case .pond, .lake:
+        case .pond, .lake, .mirrorLake:
             b.ellipse(40, Double(wy), 90, 26, tint(PColor(0x86C080)))
             b.ellipse(180, Double(wy), 120, 36, tint(PColor(0x6FA86A)))
             b.ellipse(310, Double(wy), 80, 22, tint(PColor(0x7FB87A)))
@@ -370,6 +373,32 @@ final class FishingScene: BaseScene {
             } else {
                 b.polygon([(200, Double(wy) + 1), (238, Double(wy) + 1), (243, Double(wy) + 7), (195, Double(wy) + 7)], tint(PColor(0x2A3A55)))
             }
+        case .northSea:
+            // Drifting icebergs and a snowy island on the horizon
+            for (cx, w, h) in [(90.0, 46.0, 18.0), (230, 30, 12), (320, 54, 22)] {
+                let fy = Double(wy)
+                b.polygon([(cx - w / 2, fy), (cx - w / 4, fy + h), (cx + w / 6, fy + h * 0.8), (cx + w / 2, fy)], tint(PColor(0xEAF4FA)))
+                b.polygon([(cx + w / 6, fy + h * 0.8), (cx + w / 2, fy), (cx + w / 8, fy)], tint(PColor(0xB8D4E4)))
+            }
+            b.ellipse(160, Double(wy), 40, 8, tint(PColor(0xE8EEF2)))
+            for x in [146, 156, 170] { pine(b, x, wy + 4, 10, tint(PColor(0x3A5A4A))) }
+        case .midSea:
+            // Gull Rock and its lighthouse on the horizon
+            let fy = Double(wy)
+            b.polygon([(200, fy), (214, fy + 14), (250, fy + 18), (276, fy + 8), (290, fy)], tint(PColor(0x6E7480)))
+            b.rect(246, wy + 16, 8, 26, tint(PColor(0xF0F0F0)))
+            for y in stride(from: wy + 20, to: wy + 40, by: 8) { b.rect(246, y, 8, 3, tint(PColor(0xC83A3A))) }
+            b.rect(245, wy + 42, 10, 4, tint(PColor(0x3A3A44))); b.rect(247, wy + 43, 6, 2, PColor(0xFFE08A))
+        case .southSea:
+            b.ellipse(260, Double(wy), 46, 9, tint(PColor(0xF2E0B0)))
+            for (i, x) in [236, 262, 286].enumerated() {
+                let c = tint(PColor(0x8A6A3A)), g = tint(PColor(0x3EAA3A))
+                for y in 0..<20 { b.set(x + Int(sin(Double(y) * 0.15 + Double(i)) * 2), wy + 6 + y, c) }
+                let fx = x + Int(sin(20 * 0.15 + Double(i)) * 2), fy = wy + 26
+                for (dx, dy) in [(-9, -4), (-7, 2), (0, 5), (7, 2), (9, -4)] { b.line(fx, fy, fx + dx, fy + dy, g) }
+            }
+            b.triangle((120, Double(wy) + 2), (126, Double(wy) + 16), (126, Double(wy) + 2), tint(PColor(0xF0F0F0)))
+            b.rect(118, wy, 12, 2, tint(PColor(0x8A5A3A)))
         case .atoll:
             b.rect(80, wy, W - 80, 4, tint(PColor(0xF2E0B0)))
             for (i, x) in [110, 150, 200, 255, 300].enumerated() {
@@ -412,7 +441,7 @@ final class FishingScene: BaseScene {
         case .trench:
             for y in 0..<20 { for x in 0..<W { b[x, y] = b[x, y].shade(-0.4) } }
             for i in 0..<12 { b.set(70 + Int(hrand(i, 62) * 245), 10 + Int(hrand(i, 63) * 60), PColor(0x8AF2FF)) }
-        case .ocean, .lagoon, .atoll:
+        case .ocean, .lagoon, .atoll, .southSea:
             for y in 0..<7 { for x in 0..<W where hrand(x, y, 24) < 0.9 - Double(y) * 0.1 { b[x, y] = tint(PColor(0xD8C08A)).shade(-0.2) } }
             for i in 0..<10 {
                 let cx = 80 + hrand(i, 25) * 230
@@ -453,9 +482,10 @@ final class FishingScene: BaseScene {
         } else {
             let body: PColor, cap: PColor, capHi: PColor
             switch habitat {
+            case .northSea: body = PColor(0x9AA8B4); cap = PColor(0xF2F6FA); capHi = PColor(0xFFFFFF)
             case .stream, .cavern: body = PColor(0x6E7480); cap = PColor(0x8E95A3); capHi = PColor(0xAEB5C3)
-            case .ocean, .lagoon, .atoll: body = PColor(0xD8BC84); cap = PColor(0xEED7A1); capHi = PColor(0xF8E8BC)
-            case .waterfall, .hotspring: body = PColor(0x6E7480); cap = PColor(0x8E95A3); capHi = PColor(0xAEB5C3)
+            case .ocean, .lagoon, .atoll, .southSea: body = PColor(0xD8BC84); cap = PColor(0xEED7A1); capHi = PColor(0xF8E8BC)
+            case .waterfall, .hotspring, .midSea: body = PColor(0x6E7480); cap = PColor(0x8E95A3); capHi = PColor(0xAEB5C3)
             case .swamp: body = PColor(0x5A4628); cap = PColor(0x5E6E34); capHi = PColor(0x7A8A44)
             default: body = PColor(0x7A5A3A); cap = PColor(0x5FA83E); capHi = PColor(0x76C250)
             }
@@ -653,7 +683,7 @@ final class FishingScene: BaseScene {
         }
         message.text = "PRESS SPACE TO CAST!"
         message.textColor = .white
-        var h = "STOP IN THE GOLD ZONE FOR A PERFECT CAST"
+        var h = "BAIT: \(FishSpecies.depthNames[Game.shared.save.baitDepth]) (1/2/3)  ·  STOP IN THE GOLD ZONE FOR A PERFECT CAST"
         if boat != nil { h = "BOAT: BIGGER FISH + BONUS CATCHES  ·  " + h }
         if charterActive, let ch = Game.shared.save.charter { h = "CHARTER: \(ch.client) \(ch.caught)/\(ch.target) · " + h }
         if school { h = "FISH SCHOOL!  ·  " + h }
@@ -695,7 +725,7 @@ final class FishingScene: BaseScene {
         Sound.play("Bottle", volume: 0.3)
         let s = Game.shared.save
         phase = .waiting
-        hooked = FishSpecies.pick(for: habitat, luck: luck, minutes: s.minutes, weather: s.weather, day: s.day, saltRod: s.hasSaltRod)
+        hooked = FishSpecies.pick(for: habitat, luck: luck, minutes: s.minutes, weather: s.weather, day: s.day, saltRod: s.hasSaltRod, depth: s.baitDepth)
         waitElapsed = 0
         // Real-world-style feeding: wait scales inversely with how actively fish are feeding right now.
         let activity = max(0.25, FishSpecies.activity(habitat, minutes: s.minutes, weather: s.weather, day: s.day, saltRod: s.hasSaltRod))
@@ -837,6 +867,7 @@ final class FishingScene: BaseScene {
         let s = Game.shared.save
 
         charterPay = 0
+        if Game.shared.fishingReturn == nil { Game.shared.save.noteLegalCatch() }
         let (main, trophy) = rollCatch(fish, bonus: false, preset: (pendingT, pendingTrophy))
         let flags = record(main)
         logComp(fish, main.size)
@@ -874,7 +905,9 @@ final class FishingScene: BaseScene {
         message.textColor = PColor(0xFF8A7A)
         hint.text = ""
         Sound.play("Basso", volume: 0.35)
-        run(.sequence([.wait(forDuration: 1.6), .run { [weak self] in self?.startAiming() }]), withKey: "escape")
+        run(.sequence([.wait(forDuration: 1.6), .run { [weak self] in
+            if self?.trollStrike != nil { Game.shared.leaveFishing() } else { self?.startAiming() }
+        }]), withKey: "escape")
     }
 
     private func logComp(_ s: FishSpecies, _ cm: Double) {
@@ -1249,6 +1282,24 @@ final class FishingScene: BaseScene {
             return
         }
         if key == Key.space || key == Key.ret || key == Key.enter { primaryAction() }
+        if phase == .aiming, let i = [Key.one, Key.two, Key.three].firstIndex(of: key) {
+            Game.shared.save.baitDepth = i
+            Sound.play("Tink", volume: 0.3)
+            startAiming()
+        }
+    }
+
+    /// A trolling line just went tight: skip the cast and go straight to reeling.
+    private func beginTrollFight(_ fish: FishSpecies) {
+        luck = Game.shared.save.rodStats(habitat).luck + bonus.luck + 0.06
+        hooked = fish
+        powerNode.isHidden = true
+        bobber.isHidden = false
+        castX = 236
+        bobberPos = CGPoint(x: 236, y: CGFloat(waterY))
+        startReel()
+        message.text = "FISH ON! REEL IT IN!"
+        message.textColor = .gold
     }
 
     override func primaryPressed() { primaryAction() }
@@ -1258,7 +1309,9 @@ final class FishingScene: BaseScene {
         case .aiming: cast()
         case .waiting: escape("TOO EARLY! YOU SPOOKED THE FISH.")
         case .bite: startReel()
-        case .result: if clock >= cardReadyAt { startAiming() }
+        case .result:
+            guard clock >= cardReadyAt else { return }
+            if trollStrike != nil { Game.shared.leaveFishing() } else { startAiming() }
         default: break
         }
     }

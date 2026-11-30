@@ -438,14 +438,21 @@ final class ShopScene: BaseScene {
         help.position = CGPoint(x: 640, y: 44)
         addChild(help)
         if kind == .tackle && Game.shared.save.cooler.isEmpty && Game.shared.save.chest.isEmpty { tab = .bait }
+        if kind == .tackle {
+            let fod = Market.fishOfDay(Game.shared.save.day)
+            let banner = inkLabel("FISH OF THE DAY: \(fod.name.uppercased()) (\(fod.habitat.spotName.uppercased())) - PAYS TRIPLE!", scale: 2, color: PColor(0x2A64C8))
+            banner.position = CGPoint(x: 640, y: 118)
+            addChild(banner)
+        }
         rebuild()
     }
 
     // MARK: Data
 
-    private var clothes: [GearItem] { GearItem.inSlot(.hat) + GearItem.inSlot(.shirt) + GearItem.inSlot(.pants) }
+    /// Shop clothes (fair prizes like the Festival Cap aren't for sale).
+    private var clothes: [GearItem] { (GearItem.inSlot(.hat) + GearItem.inSlot(.shirt) + GearItem.inSlot(.pants)).filter { $0.id != "hat.fair" } }
 
-    private var sellCats: Set<GoodCat> { tab == .sellProduce ? [.produce, .dish, .food] : [.timber, .ore, .gem, .bar] }
+    private var sellCats: Set<GoodCat> { tab == .sellProduce ? [.produce, .dish, .food, .forage, .shellfish] : [.timber, .ore, .gem, .bar] }
 
     private func sellRows() -> [(id: String, name: String, count: Int, price: Int, mult: Double, icon: SKTexture, color: PColor)] {
         let s = Game.shared.save
@@ -513,17 +520,24 @@ final class ShopScene: BaseScene {
         let s = Game.shared.save
         switch tab {
         case .licenses:
-            return License.allCases.map { l in
+            let rank = s.rangerRank
+            let next = rank + 1 < Ranger.thresholds.count ? " · \(Ranger.thresholds[rank + 1] - s.rangerTrust) TRUST TO \(Ranger.names[rank + 1])" : ""
+            let rankCard = Card(title: "Ranger Rank", icon: licenseIcon(.fishing), status: Ranger.names[rank], statusColor: PColor(0x2E8A2A),
+                                detail: "TRUST \(s.rangerTrust)\(next) · EARN IT BY BUYING LICENSES AND FISHING LEGALLY · LOCAL ANGLERS GET MORE WARNINGS · TRUSTED ANGLERS MAY FISH MIRROR LAKE · HONORARY RANGERS: 20% OFF, NO FINES") {
+                ("THE RANGERS SEE EVERYTHING. KEEP YOUR LICENSES CURRENT!", false)
+            }
+            return [rankCard] + License.allCases.map { l in
                 let left = s.licenseDaysLeft(l)
-                let status = left > 0 ? "VALID \(left) DAY\(left == 1 ? "" : "S")" : (s.licenses[l.rawValue] != nil ? "EXPIRED" : "\(l.price)G")
+                let status = left > 0 ? "VALID \(left) DAY\(left == 1 ? "" : "S")" : (s.licenses[l.rawValue] != nil ? "EXPIRED" : "\(s.licensePrice(l))G")
                 let never = s.licenses[l.rawValue] == nil
                 let color = left > 3 ? PColor(0x2E8A2A) : (left > 0 ? PColor(0xC87A1A) : (never && s.coins >= l.price ? PColor(0x9A6010) : PColor(0xC8281A)))
                 return Card(title: l.name, icon: licenseIcon(l), status: status, statusColor: color,
-                            detail: "NEEDED FOR \(l.needFor) · LASTS \(l.days) DAYS · \(l.price)G" + (left > 0 ? " TO RENEW (ADDS \(l.days) DAYS)" : "")
+                            detail: "NEEDED FOR \(l.needFor) · LASTS \(l.days) DAYS · \(s.licensePrice(l))G" + (left > 0 ? " TO RENEW (ADDS \(l.days) DAYS)" : "")
                                 + " · NO LICENSE? THE WARDEN FINES \(l.fine)G") {
                     let game = Game.shared
-                    guard game.save.coins >= l.price else { return ("NEED \(l.price - game.save.coins)G MORE!", false) }
-                    game.save.coins -= l.price
+                    let price = game.save.licensePrice(l)
+                    guard game.save.coins >= price else { return ("NEED \(price - game.save.coins)G MORE!", false) }
+                    game.save.coins -= price
                     game.save.buyLicense(l)
                     return ("\(l.name.uppercased()) GOOD UNTIL \(GameCalendar.label(game.save.licenses[l.rawValue]!)).", true)
                 }
@@ -579,7 +593,19 @@ final class ShopScene: BaseScene {
                     if game.save.hitched == nil { game.save.hitched = b.id }
                     return ("THE \(b.name.uppercased()) IS IN YOUR BOAT SHED AT HOME!", true)
                 }
-            } + [fishFinderCard(s)]
+            } + [fishFinderCard(s), {
+                let pot = Good.byID["tool.crabpot"]!
+                return Card(title: "Crab Pot", icon: GoodArt.icon(pot.id), status: "\(pot.price)G",
+                            statusColor: s.coins >= pot.price ? PColor(0x9A6010) : PColor(0xC8281A),
+                            detail: "FACE WATER AND PRESS P TO SET IT · CHECK IT THE NEXT DAY FOR CRABS, LOBSTERS & SHRIMP" + (s.count(pot.id) > 0 ? " · YOU HAVE \(s.count(pot.id))" : "")) {
+                    let game = Game.shared
+                    guard game.save.coins >= pot.price else { return ("NEED \(pot.price - game.save.coins)G MORE!", false) }
+                    guard game.save.bagRoom(pot.id) >= 1 else { return ("YOUR BAG IS FULL!", false) }
+                    game.save.coins -= pot.price
+                    game.save.add(pot.id)
+                    return ("BOUGHT A CRAB POT! FACE WATER AND PRESS P.", true)
+                }
+            }()]
         case .charters:
             let hasBoat = s.boatsOwned.contains { Boat.byID[$0]?.charter == true }
             return Charter.offers(day: s.day).map { ch in

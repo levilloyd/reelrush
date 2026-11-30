@@ -61,7 +61,7 @@ struct Building {
 }
 
 final class WorldMap {
-    static let cols = 280
+    static let cols = 360
     static let rows = 190
     static let tilePx = 16
     static let scale: CGFloat = 2
@@ -96,6 +96,9 @@ final class WorldMap {
         Building(kind: .villa, x: 139, y: 94, w: 4, h: 3, variant: 4),
     ]
     let boardTile = (x: 125, y: 84)
+    /// The mailbox beside the house, where the newspaper arrives each morning.
+    let mailboxTile = (x: 63, y: 71)
+    var mailboxSpot: CGPoint { CGPoint(x: (CGFloat(mailboxTile.x) + 0.5) * Self.ts, y: CGFloat(mailboxTile.y) * Self.ts) }
     /// The whole town (streets, square, park and homes).
     let plazaRect = (x: 111, y: 77, w: 34, h: 21)
     /// Cobblestone streets: (x, y, w, h) in tiles.
@@ -111,6 +114,29 @@ final class WorldMap {
     /// Town trees (solid, not choppable) and decorations (walk-through).
     static let townTrees: [(Int, Int)] = [(124, 91), (133, 91), (124, 88), (133, 88)]
     private(set) var decor: [(DecorKind, CGPoint)] = []
+    /// The season the ground is painted for (set before calling `texture`).
+    var season: Season = .spring
+    /// Which far island a tile is on ("frost", "cay", "gull", "paradise"), if any.
+    func island(_ x: Int, _ y: Int) -> String? {
+        let fx = Double(x), fy = Double(y)
+        if ell(fx, fy, 320, 166, 15, 10) <= 1 { return "frost" }
+        if ell(fx, fy, 320, 27, 13, 8) <= 1 { return "cay" }
+        if ell(fx, fy, 322, 96, 10, 7) <= 1 { return "gull" }
+        if ell(fx, fy, 236, 95, 18, 12) <= 1 { return "paradise" }
+        return nil
+    }
+
+    /// Frostholm Isle stays snowy all year.
+    func snowy(_ x: Int, _ y: Int) -> Bool { ell(Double(x), Double(y), 320, 166, 16, 11) <= 1 }
+    private struct Palette { let base, light, dark, accent: PColor }
+    private func grassPalette(_ x: Int, _ y: Int) -> Palette {
+        switch snowy(x, y) ? .winter : season {
+        case .spring: return Palette(base: PColor(0x5FA83E), light: PColor(0x76C250), dark: PColor(0x4C9030), accent: PColor(0x3E7A2A))
+        case .summer: return Palette(base: PColor(0x4E9A34), light: PColor(0x66B444), dark: PColor(0x3E8228), accent: PColor(0x2E6A1E))
+        case .fall: return Palette(base: PColor(0x8E9A3E), light: PColor(0xA8AA4A), dark: PColor(0x76822E), accent: PColor(0xC8782A))
+        case .winter: return Palette(base: PColor(0xE6EEF4), light: PColor(0xFFFFFF), dark: PColor(0xC6D2DE), accent: PColor(0x7A8A6A))
+        }
+    }
     let farmRect = (x: 48, y: 54, w: 24, h: 13)   // tillable interior
 
     func building(_ k: BuildingKind) -> Building { buildings.first { $0.kind == k }! }
@@ -225,6 +251,22 @@ final class WorldMap {
                     if ell(fx, fy, 205, 40, 14, 9) <= 1 { t = .water(.kelp) }
                     if ell(fx, fy, 258, 160, 14, 20) <= 1 { t = .water(.trench) }
                 }
+                // Far out east the sea changes: cold in the north, warm in the south.
+                if t == .water(.deepSea) && fx >= 276 + 6 * sin(fy * 0.11) + 3 * sin(fy * 0.37) {
+                    if fy >= 138 + 7 * sin(fx * 0.09) + 3 * sin(fx * 0.31) { t = .water(.northSea) }
+                    else if fy <= 54 + 7 * sin(fx * 0.08 + 2) + 3 * sin(fx * 0.29) { t = .water(.southSea) }
+                    else { t = .water(.midSea) }
+                }
+                // Frostholm Isle (snowy, in the Frost Sea) and Turtle Cay (palms, in the Turquoise Shallows)
+                let frost = ell(fx, fy, 320, 166, 15, 10)
+                if frost <= 1 { t = frost <= 0.55 ? .grass : .sand }
+                let gull = ell(fx, fy, 322, 96, 10, 7)
+                if gull <= 1 { t = gull <= 0.5 ? .grass : .sand }
+                let cay = ell(fx, fy, 320, 27, 13, 8)
+                if cay <= 1 { t = cay <= 0.5 ? .grass : .sand }
+                // Mirror Lake, protected by the rangers, between town and the highlands
+                let mirror = ell(fx, fy, 138, 136, 9, 6)
+                if mirror <= 1 { t = .water(.mirrorLake) } else if mirror <= 1.35 && t == .grass { t = .sand }
                 // Paradise Isle with its coral atoll
                 let isle = ell(fx, fy, 236, 95, 18, 12)
                 if isle <= 1 { t = isle <= 0.6 ? .grass : .sand }
@@ -274,11 +316,13 @@ final class WorldMap {
         }
         self[boardTile.x, boardTile.y] = .building
         for (x, y) in Self.townTrees { self[x, y] = .building }
+        self[mailboxTile.x, mailboxTile.y] = .building
 
         let prefs: [(Habitat, Double, Double)] = [
             (.pond, 100, 105), (.lake, 30, 50), (.river, 92, 89), (.stream, 30, 122),
             (.swamp, 42, 16), (.ocean, 160, 120), (.lagoon, 150, 26), (.deepSea, Double(pierEnd), 89), (.alpine, 60, 130),
             (.waterfall, 122, 162), (.hotspring, 152, 165), (.atoll, 236, 93),
+            (.northSea, 320, 154), (.southSea, 320, 37), (.mirrorLake, 138, 128), (.midSea, 322, 88),
         ]
         signs = prefs.compactMap { findSign($0.0, $0.1, $0.2) }
 
@@ -376,7 +420,13 @@ final class WorldMap {
                 let fx = Double(x), fy = Double(y)
                 let edge = x < 3 || y < 2 || y > Self.rows - 4
                 var kind: TreeKind?
-                if ell(fx, fy, 236, 95, 18, 12) <= 1 {
+                if ell(fx, fy, 320, 166, 15, 10) <= 1 {
+                    if roll < 0.16 { kind = .pine }
+                } else if ell(fx, fy, 322, 96, 10, 7) <= 1 {
+                    if roll < 0.12 { kind = variant < 3 ? .bush : .oak }
+                } else if ell(fx, fy, 320, 27, 13, 8) <= 1 {
+                    if roll < 0.14 { kind = .palm }
+                } else if ell(fx, fy, 236, 95, 18, 12) <= 1 {
                     if roll < 0.12 { kind = .palm }
                 } else if t == .sand {
                     if ell(fx, fy, 150, 18, 17, 11) <= 1 && roll < 0.1 { kind = .palm }
@@ -398,7 +448,8 @@ final class WorldMap {
 
     /// Named offshore fishing zones (for the big map).
     var zones: [(String, CGPoint)] {
-        [("KELP FOREST", center(205, 40)), ("ABYSSAL TRENCH", center(258, 160)), ("PARADISE ISLE", center(236, 109))]
+        [("KELP FOREST", center(205, 40)), ("ABYSSAL TRENCH", center(258, 160)), ("PARADISE ISLE", center(236, 109)),
+         ("FROSTHOLM ISLE", center(320, 178)), ("TURTLE CAY", center(320, 37)), ("GULL ROCK", center(322, 105))]
     }
 
     /// School spots for every body of water. Open water is preferred; narrow streams and pools use whatever water they have.
@@ -456,7 +507,8 @@ final class WorldMap {
         case .grass, .tree, .building:
             paintGrass(b, ox, oy, x, y)
         case .soil:
-            noise(b, ox, oy, PColor(0x7AB050), PColor(0x8A7A4A), PColor(0x8AC060), salt: 12)
+            if season == .winter { noise(b, ox, oy, PColor(0xDCE4EA), PColor(0xB8A890), PColor(0xF4F8FA), salt: 12) }
+            else { noise(b, ox, oy, season == .fall ? PColor(0x9A9A4A) : PColor(0x7AB050), PColor(0x8A7A4A), PColor(0x8AC060), salt: 12) }
         case .fence:
             paintGrass(b, ox, oy, x, y)
             let post = PColor(0x8A5A30), rail = PColor(0xB07A40), dark = PColor(0x5A3418)
@@ -481,7 +533,7 @@ final class WorldMap {
                 b.rect(px, py, 2, 1, PColor(0xE8CC98)); b.rect(px, py - 1, 2, 1, PColor(0x9A7444))
             }
             let grassy: (Tile) -> Bool = { if case .tree = $0 { return true }; return $0 == .grass || $0 == .building || $0 == .soil }
-            let g = PColor(0x5FA83E)
+            let g = grassPalette(x, y).base
             for i in 0..<16 {
                 if grassy(self[x - 1, y]) { if hrand(ox, oy + i, 5) < 0.6 { b.set(ox, oy + i, g) }; if hrand(ox, oy + i, 6) < 0.25 { b.set(ox + 1, oy + i, g) } }
                 if grassy(self[x + 1, y]) { if hrand(ox + 15, oy + i, 5) < 0.6 { b.set(ox + 15, oy + i, g) }; if hrand(ox, oy + i, 7) < 0.25 { b.set(ox + 14, oy + i, g) } }
@@ -534,15 +586,32 @@ final class WorldMap {
     }
 
     private func paintGrass(_ b: PixelBuffer, _ ox: Int, _ oy: Int, _ x: Int, _ y: Int) {
-        let base = PColor(0x5FA83E), light = PColor(0x76C250), dark = PColor(0x4C9030)
+        let pal = grassPalette(x, y)
+        // Soft light/dark meadow patches so big fields don't look flat
+        let patch = (hrand(x / 4, y / 4, 81) + hrand((x + 2) / 4, (y + 2) / 4, 81)) * 0.5
+        let base = pal.base.shade(patch * 0.08 - 0.04), light = pal.light, dark = pal.dark
         noise(b, ox, oy, base, dark, light, salt: 11)
+        let winter = pal.base == PColor(0xE6EEF4)
+        // Clumps of tall grass (or grass tips poking out of the snow)
+        if hrand(x / 2, y / 2, 82) < 0.14 && hrand(x, y, 83) < 0.7 {
+            for i in 0..<5 {
+                let bx = ox + 2 + Int(hrand(x, y, 84 + i) * 11), by = oy + 2 + Int(hrand(x, y, 90 + i) * 9)
+                let c = winter ? pal.accent : (i % 2 == 0 ? pal.accent : dark)
+                b.rect(bx, by, 1, 3 + i % 2, c); b.set(bx + 1, by + 1, c)
+                if !winter { b.set(bx, by + 3 + i % 2, light) }
+            }
+        }
+        if !winter && pal.accent == PColor(0xC8782A) && hrand(x, y, 85) < 0.25 {
+            // Fallen leaves
+            b.rect(ox + 3 + Int(hrand(x, y, 86) * 10), oy + 3 + Int(hrand(x, y, 87) * 10), 2, 1, PColor(0xD8782A))
+        }
         for i in 0..<3 where hrand(x, y, 20 + i) < 0.6 {
             let tx = ox + 1 + Int(hrand(x, y, 30 + i) * 12), ty = oy + 1 + Int(hrand(x, y, 40 + i) * 12)
             b.set(tx, ty, dark); b.set(tx, ty + 1, dark)
             b.set(tx + 2, ty, dark); b.set(tx + 2, ty + 1, dark)
             b.set(tx + 1, ty + 1, light); b.set(tx + 1, ty + 2, light)
         }
-        if hrand(x, y, 60) < 0.05 {
+        if !winter && season != .fall && hrand(x, y, 60) < (season == .spring ? 0.07 : 0.04) {
             let colors = [PColor(0xFFFFFF), PColor(0xFFE14A), PColor(0xF28AB0), PColor(0x8AB4FF)]
             let c = colors[Int(hrand(x, y, 61) * 4)]
             let fx = ox + 3 + Int(hrand(x, y, 62) * 10), fy = oy + 3 + Int(hrand(x, y, 63) * 10)

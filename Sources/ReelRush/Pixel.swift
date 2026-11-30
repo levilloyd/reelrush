@@ -91,9 +91,11 @@ final class PixelBuffer {
     }
 
     func rect(_ x: Int, _ y: Int, _ rw: Int, _ rh: Int, _ c: PColor) {
-        guard rw > 0, rh > 0 else { return }
-        for yy in max(0, y)..<min(h, y + rh) {
-            for xx in max(0, x)..<min(w, x + rw) { set(xx, yy, c) }
+        // Clip to the buffer; shapes fully off the edge draw nothing.
+        let x0 = max(0, x), x1 = min(w, x + rw), y0 = max(0, y), y1 = min(h, y + rh)
+        guard x0 < x1, y0 < y1 else { return }
+        for yy in y0..<y1 {
+            for xx in x0..<x1 { set(xx, yy, c) }
         }
     }
 
