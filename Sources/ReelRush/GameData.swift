@@ -711,7 +711,7 @@ struct Boat {
     var motorized: Bool { kind != .kayak && kind != .row }
     /// Tank size in gallons and how many tiles a full tank lasts.
     var tank: Double { [BoatKind.skiff: 6, .bass: 20, .pontoon: 25, .trawler: 80, .yacht: 120][kind] ?? 0 }
-    var range: Double { [BoatKind.skiff: 1000, .bass: 1000, .pontoon: 900, .trawler: 1800, .yacht: 2000][kind] ?? 1 }
+    var range: Double { [BoatKind.skiff: 5000, .bass: 5000, .pontoon: 4500, .trawler: 9000, .yacht: 10000][kind] ?? 1 }
 
     static let all: [Boat] = [
         Boat(kind: .kayak, name: "Kayak", price: 250, speed: 190, waters: Habitat.fresh, sizeBonus: 0.08, extraChance: 0.1, capacity: 25, big: false,
@@ -785,7 +785,7 @@ struct Car {
 
     /// Tank size in gallons and how many tiles a full tank lasts.
     var tank: Double { ["car.pickup": 16, "car.jeep": 18, "car.truck": 26, "car.coupe": 14][id] ?? 15 }
-    var range: Double { ["car.pickup": 1400, "car.jeep": 1300, "car.truck": 1200, "car.coupe": 1100][id] ?? 1200 }
+    var range: Double { ["car.pickup": 7000, "car.jeep": 6500, "car.truck": 6000, "car.coupe": 5500][id] ?? 6000 }
 
     static let all: [Car] = [
         Car(id: "car.pickup", name: "Old Pickup", price: 1200, speed: 430, tow: 1, body: 0x9A5A2A, blurb: "Rusty but trusty. Tows small trailers."),
