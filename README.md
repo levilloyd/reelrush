@@ -38,6 +38,8 @@ A huge Stardew-style world (280×190 tiles): your **home, farm, boat shed and wo
 - **Town life:** villagers live in the back-lane homes, work in the shops from 8 to 5 and stroll in the evening. Knock on their doors at 2, 5 and 8 hearts for heart events.
 - **Festivals:** Spring Fair and Harvest Fair (twice a year, day 10 of spring and fall) with a Strength Test, Fishing Pond, Ring Toss, Lucky Wheel, Best Catch judging and a prize booth for star tokens. Midsummer Fishing Derby and Ice Fishing Festival are festival contests.
 - **Seasons:** the valley changes colour - spring blossom, deep summer green, autumn leaves and winter snow.
+- **Music:** original chiptune tunes for each season, the fair, the cold sea and the warm seas, crossfading as you travel. **N** turns music on or off.
+- **Island secrets:** Keeper Mae at the Gull Rock lighthouse shares where legendary fish are stirring; the old whaler's cabin on Frostholm Isle warms you up (+energy daily) and its captain's journal gives luck in the Frost Sea; dig the X on Turtle Cay once a season for treasure (and say hi to the sea turtles); a message in a bottle washes up on Paradise Isle about once a week.
 - **Fish tank:** buy one at Home Goods and look inside to see your rarest catches swimming.
 - **Charters:** with a Pontoon, Trawler or Yacht, take clients out from the CHARTERS tab at Bait & Tackle. They pay per fish plus a big bonus, but keep every fish.
 - **Farming, timber, mining, cooking:** same as before.

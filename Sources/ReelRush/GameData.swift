@@ -1135,6 +1135,9 @@ struct SaveData: Codable {
     /// Star tokens won at the fair, and the fair day your fish was last judged.
     var fairTokens = 0
     var fairJudgedDay = 0
+    /// Island extras: last day each was used, and whether the captain's journal was read.
+    var islandDays: [String: Int] = [:]
+    var captainsJournal = false
     /// Fishing books (habitat raw values) carried in the backpack.
     var bagBooks: [String] = []
     /// Non-fish things kept in the storage chests (timber, ore, food...).
@@ -1229,6 +1232,8 @@ struct SaveData: Codable {
         licensedCatches = try c.decodeIfPresent(Int.self, forKey: .licensedCatches) ?? 0
         fairTokens = try c.decodeIfPresent(Int.self, forKey: .fairTokens) ?? 0
         fairJudgedDay = try c.decodeIfPresent(Int.self, forKey: .fairJudgedDay) ?? 0
+        islandDays = try c.decodeIfPresent([String: Int].self, forKey: .islandDays) ?? [:]
+        captainsJournal = try c.decodeIfPresent(Bool.self, forKey: .captainsJournal) ?? false
         bagBooks = try c.decodeIfPresent([String].self, forKey: .bagBooks) ?? []
         chestItems = try c.decodeIfPresent([String: Int].self, forKey: .chestItems) ?? [:]
     }
@@ -1368,6 +1373,8 @@ struct SaveData: Codable {
             b.size += e.size
             b.bar += e.bar
         }
+        // The whaler captain's journal from Frostholm Isle
+        if captainsJournal && habitat == .northSea { b.luck += 0.03 }
         // Books: general know-how plus local knowledge
         b.luck += 0.01 * Double(booksRead.count) + (booksRead.contains(habitat.rawValue) ? 0.04 : 0)
         b.bar += 0.004 * Double(booksRead.count)

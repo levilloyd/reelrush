@@ -4,6 +4,7 @@ import SpriteKit
 /// Progress is not saved in this mode.
 func runSnapshots(view: SKView, dir: String) {
     SaveData.persistenceEnabled = false
+    Music.disabled = true
     let game = Game.shared
     game.save = SaveData()
     game.slotChosen = false
@@ -160,6 +161,14 @@ func runSnapshots(view: SKView, dir: String) {
         present(game.mapScene)
         game.mapScene.debugWalk(to: game.mapScene.world.center(128, 85), facing: .down)
     }))
+
+    steps.append(("70_gull_rock_lighthouse", {
+        game.save.day = 20; setTime(15, .sunny)
+        present(game.mapScene)
+        game.mapScene.debugWalk(to: game.mapScene.world.center(322, 97), facing: .up)
+    }))
+    steps.append(("71_turtle_cay", { game.mapScene.debugWalk(to: game.mapScene.world.center(312, 28), facing: .left) }))
+    steps.append(("72_frost_cabin", { game.save.day = 45; game.mapScene.debugWalk(to: game.mapScene.world.center(321, 169), facing: .up) }))
 
     func run(_ i: Int) {
         guard i < steps.count else { NSApp.terminate(nil); return }

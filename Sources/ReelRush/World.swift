@@ -317,6 +317,8 @@ final class WorldMap {
         self[boardTile.x, boardTile.y] = .building
         for (x, y) in Self.townTrees { self[x, y] = .building }
         self[mailboxTile.x, mailboxTile.y] = .building
+        for s in IslandSpot.allCases where s.solid { self[s.tile.0, s.tile.1] = .building }
+        for x in 320...322 { self[x, IslandSpot.cabin.tile.1] = .building }
 
         let prefs: [(Habitat, Double, Double)] = [
             (.pond, 100, 105), (.lake, 30, 50), (.river, 92, 89), (.stream, 30, 122),
@@ -406,6 +408,7 @@ final class WorldMap {
         var clear: [(Int, Int, Int)] = signs.map { ($0.standTile.0, $0.standTile.1, 3) }
         for b in buildings { clear.append((b.doorTile.0, b.doorTile.1, 3)) }
         clear.append((boardTile.x, boardTile.y - 1, 2))
+        for spot in IslandSpot.allCases { clear.append((spot.tile.0, spot.tile.1, 2)) }
         for y in 0..<Self.rows { for x in 0..<Self.cols where self[x, y] == .bridge { clear.append((x, y, 2)) } }
 
         for y in 0..<Self.rows {

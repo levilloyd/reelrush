@@ -15,6 +15,7 @@ final class TitleScene: BaseScene {
     private let waterY = 88
 
     override func sceneDidAppear() {
+        Music.shared.play(.spring)
         lastTime = 0
         guard !built else { return }
         built = true

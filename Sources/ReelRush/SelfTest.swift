@@ -73,6 +73,17 @@ func runSelfTests() -> Int32 {
         }
     }
 
+    // Music: every tune renders, and its bass/harmony loop evenly inside the melody
+    for t in Track.allCases {
+        let song = Music.song(t), lead = Music.beats(song.lead)
+        for (name, line) in [("bass", song.bass), ("harmony", song.harmony ?? "")] where !line.isEmpty {
+            let b = Music.beats(line)
+            expect(b > 0 && abs((lead / b).rounded() - lead / b) < 1e-9, "\(t) \(name) (\(b) beats) fits the melody (\(lead) beats)")
+        }
+        let r = Music.shared.debugRender(t)
+        expect(r.frames > 22_050 * 8 && r.peak > 0.2 && r.finite, "\(t) renders a clean loop (\(r.frames) frames, peak \(r.peak))")
+    }
+
     // Backpack
     var s = SaveData()
     s.items = [:]; s.bagBooks = []; s.bagSlots = 3
@@ -129,6 +140,12 @@ func runSelfTests() -> Int32 {
     }
     for sign in w.signs where !Habitat.offshore.contains(sign.habitat) && !Habitat.islandOnly.contains(sign.habitat) {
         expect(reachable(sign.standTile), "\(sign.habitat) fishing spot is reachable on foot")
+    }
+    let islandOf: [IslandSpot: String] = [.lighthouse: "gull", .cabin: "frost", .treasure: "cay", .bottle: "paradise"]
+    for spot in IslandSpot.allCases {
+        let (x, y) = spot.tile, stand = spot.solid ? (x, y - 1) : (x, y)
+        expect(w.island(x, y) == islandOf[spot], "\(spot) is on \(islandOf[spot]!)")
+        expect(w[stand.0, stand.1].walkable, "\(spot) can be reached on foot")
     }
     let spots = w.schoolSpotsByHabitat()
     for h in Habitat.allCases where h != .cavern { expect(!(spots[h] ?? []).isEmpty, "\(h) has room for fish schools") }

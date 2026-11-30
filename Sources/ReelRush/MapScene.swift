@@ -145,7 +145,7 @@ final class MapScene: BaseScene {
 
     // Interaction state
     private enum Action {
-        case none, fish(Habitat), chop(String), farm(String), door(BuildingKind), board, talk(NPCNode), gas, mail, pot(String), forage(String), fair(Int)
+        case none, fish(Habitat), chop(String), farm(String), door(BuildingKind), board, talk(NPCNode), gas, mail, pot(String), forage(String), fair(Int), island(IslandSpot)
     }
     private var action: Action = .none
     private var facingHabitat: Habitat?
@@ -170,6 +170,7 @@ final class MapScene: BaseScene {
         refreshPots()
         refreshForage()
         refreshFestival()
+        refreshIslandExtras()
         mailboxSprite?.setPixelTexture(PropArt.mailbox(flagUp: Game.shared.save.paperReadDay < Game.shared.save.day), scale: 2)
         refreshHUD()
         showNews()
@@ -238,6 +239,112 @@ final class MapScene: BaseScene {
     private var mailboxSprite: SKSpriteNode?
     private var potSprites: [String: SKSpriteNode] = [:]
     private var festivalNodes: [SKNode] = []
+    private var xMarkSprite: SKSpriteNode?
+    private var bottleSprite: SKSpriteNode?
+
+    /// Island features: Gull Rock's lighthouse, Frostholm's cabin, Turtle Cay's treasure and turtles, Paradise's bottle.
+    private func buildIslandExtras() {
+        func place(_ tex: SKTexture, _ spot: IslandSpot, dy: CGFloat = -4) -> SKSpriteNode {
+            let s = pixelSprite(tex, scale: 2)
+            s.anchorPoint = CGPoint(x: 0.5, y: 0)
+            let p = world.center(spot.tile.0, spot.tile.1)
+            s.position = CGPoint(x: p.x, y: p.y - WorldMap.ts / 2 + dy)
+            s.zPosition = depth(s.position.y)
+            addChild(s)
+            return s
+        }
+        _ = place(PropArt.lighthouse(), .lighthouse)
+        _ = place(PropArt.cabin(), .cabin)
+        xMarkSprite = place(PropArt.xMark(dug: false), .treasure, dy: 6)
+        xMarkSprite?.zPosition = 2
+        bottleSprite = place(PropArt.bottle(), .bottle, dy: 8)
+        bottleSprite?.run(.repeatForever(.sequence([.moveBy(x: 0, y: 3, duration: 0.9), .moveBy(x: 0, y: -3, duration: 0.9)])))
+        for (i, (x, y)) in [(309, 25), (325, 22), (329, 31), (312, 33)].enumerated() {
+            let t = SKSpriteNode()
+            t.setPixelTexture(PropArt.turtle(0), scale: 2)
+            t.position = world.center(x, y)
+            t.zPosition = depth(t.position.y)
+            t.xScale = i % 2 == 0 ? 1 : -1
+            addChild(t)
+            t.run(.repeatForever(.animate(with: [PropArt.turtle(0), PropArt.turtle(1)], timePerFrame: 0.6)))
+            t.run(.repeatForever(.sequence([.moveBy(x: 30 * t.xScale, y: 0, duration: 6), .run { t.xScale *= -1 }, .moveBy(x: -30 * t.xScale, y: 0, duration: 6), .run { t.xScale *= -1 }])))
+        }
+        refreshIslandExtras()
+    }
+
+    private func refreshIslandExtras() {
+        let s = Game.shared.save
+        let dugSeason = s.islandDays["treasure"].map { GameCalendar.season($0) == s.season && GameCalendar.year($0) == GameCalendar.year(s.day) } ?? false
+        xMarkSprite?.setPixelTexture(PropArt.xMark(dug: dugSeason), scale: 2)
+        bottleSprite?.isHidden = s.day - (s.islandDays["bottle"] ?? -99) < 7
+    }
+
+    private func useIsland(_ spot: IslandSpot) {
+        let game = Game.shared
+        let day = game.save.day
+        switch spot {
+        case .lighthouse:
+            let tips = IslandLore.keeperTips(day: day)
+            eventLines = ["WELCOME TO GULL ROCK! I'M MAE - I KEEP THE LIGHT. FROM UP THERE I SEE EVERY FIN IN THE SEA."] + tips + ["COME BACK TOMORROW AND I'LL TELL YOU MORE."]
+            eventGift = nil
+            dialogName.text = "KEEPER MAE · LIGHTHOUSE"
+            eventOpen = true
+            showEventLine()
+        case .cabin:
+            var lines = ["THE OLD WHALER'S CABIN. SNOW DRIFTS AGAINST THE DOOR, BUT THE STOVE STILL WORKS."]
+            if game.save.islandDays["cabin"] != day {
+                game.save.islandDays["cabin"] = day
+                let before = game.save.energy
+                game.save.energy = min(Energy.max, game.save.energy + 40)
+                lines.append("YOU WARM UP BY THE FIRE. +\(game.save.energy - before) ENERGY.")
+            } else {
+                lines.append("THE FIRE HAS BURNED LOW. COME BACK TOMORROW TO WARM UP AGAIN.")
+            }
+            if !game.save.captainsJournal {
+                game.save.captainsJournal = true
+                lines += ["ON THE TABLE: CAPTAIN ROWE'S JOURNAL. \"THE COLD SEA GIVES ONLY TO THE PATIENT...\"",
+                          "YOU LEARN THE OLD WHALERS' TRICKS. PERMANENT +3% LUCK IN THE FROST SEA!"]
+            }
+            eventLines = lines
+            eventGift = nil
+            dialogName.text = "FROSTHOLM ISLE"
+            eventOpen = true
+            showEventLine()
+            refreshHUD()
+        case .treasure:
+            let last = game.save.islandDays["treasure"]
+            if let l = last, GameCalendar.season(l) == game.save.season && GameCalendar.year(l) == GameCalendar.year(day) {
+                toast("YOU ALREADY DUG HERE THIS SEASON.\nTHE TIDE WILL BURY SOMETHING NEW NEXT SEASON.")
+                return
+            }
+            guard game.save.spend(Energy.till * 3) else { tired(); return }
+            game.save.islandDays["treasure"] = day
+            if let (id, n) = IslandLore.treasure(day) {
+                let got = game.save.add(id, n)
+                _ = SaveData.takeOverflow()
+                toast("BURIED TREASURE! +\(got) \((Good.byID[id]?.name ?? id).uppercased())" + (got < n ? "\n(YOUR BAG WAS FULL)" : ""))
+            } else {
+                let coins = Int.random(in: 600...1200)
+                game.save.coins += coins
+                toast("A CHEST OF OLD COINS! +\(coins)G")
+            }
+            Sound.play("Hero", volume: 0.5)
+            refreshIslandExtras()
+            refreshHUD()
+        case .bottle:
+            game.save.islandDays["bottle"] = day
+            let note = IslandLore.bottleNotes[day % IslandLore.bottleNotes.count]
+            let coins = Int.random(in: 50...250)
+            game.save.coins += coins
+            eventLines = ["A MESSAGE IN A BOTTLE! A FEW OLD COINS RATTLE INSIDE (+\(coins)G).", note]
+            eventGift = nil
+            dialogName.text = "MESSAGE IN A BOTTLE"
+            eventOpen = true
+            showEventLine()
+            refreshIslandExtras()
+            refreshHUD()
+        }
+    }
     private var festivalDay = -1
     /// Each fair game has its own tent around town (same order as the fair's booths).
     private var fairTents: [CGPoint] {
@@ -366,6 +473,7 @@ final class MapScene: BaseScene {
         mb.zPosition = depth(mb.position.y)
         addChild(mb)
         mailboxSprite = mb
+        buildIslandExtras()
         let bl = PixelLabel("TOWN BOARD", scale: 2, color: .gold)
         bl.position = CGPoint(x: board.position.x, y: board.position.y + 66)
         bl.zPosition = 40
@@ -581,7 +689,7 @@ final class MapScene: BaseScene {
         fuelGauge.isHidden = true
         hud.addChild(fuelGauge)
 
-        let help = PixelLabel("SPACE: ACT  E: BOAT  C: CAR  Q: SEED  I: BAG  G: GEAR  J: JOURNAL  M: MAP  ESC: MENU", scale: 2, align: .left)
+        let help = PixelLabel("SPACE: ACT  E: BOAT  C: CAR  Q: SEED  I: BAG  G: GEAR  J: JOURNAL  M: MAP  N: MUSIC  ESC: MENU", scale: 2, align: .left)
         help.position = CGPoint(x: -628, y: -384)
         hud.addChild(help)
     }
@@ -696,6 +804,7 @@ final class MapScene: BaseScene {
         }
         if inBoat { updateBoat(dt, ix, iy) } else if driving { updateDriving(dt, ix, iy) } else { updateWalking(dt, ix, iy) }
         updateFuelGauge()
+        updateMusic(dt)
         troll(dt)
         patrol(dt)
         pickUpDrops()
@@ -1032,6 +1141,26 @@ final class MapScene: BaseScene {
         forageNodes[key] = nil
         toast("+1 \((Good.byID[f.id]?.name ?? f.id).uppercased())")
         Sound.play("Pop", volume: 0.35)
+    }
+
+    // MARK: Music
+
+    private var musicClock = 0.0
+
+    /// Chooses the tune for where you are: cold or warm seas, the fair in town, otherwise the season.
+    private func updateMusic(_ dt: Double) {
+        musicClock -= dt
+        guard musicClock <= 0 else { return }
+        musicClock = 1
+        let s = Game.shared.save
+        let here = inBoat ? (boatNode?.position ?? player.position) : (driving ? (carNode?.position ?? player.position) : player.position)
+        let (x, y) = world.tileCoord(here)
+        let track: Track
+        if world.tile(at: here).habitat == .northSea || world.island(x, y) == "frost" { track = .coldSea }
+        else if [.southSea, .atoll].contains(world.tile(at: here).habitat) || ["cay", "paradise"].contains(world.island(x, y) ?? "") { track = .warmSea }
+        else if let f = Festival.on(day: s.day), f.isFair, world.inPlaza(here) { track = .fair }
+        else { track = [Track.spring, .summer, .fall, .winter][s.season.rawValue] }
+        Music.shared.play(track)
     }
 
     // MARK: Trolling
@@ -1806,6 +1935,15 @@ final class MapScene: BaseScene {
             setPrompt(open ? "SPACE: \(FairScene.boothTitles[i]) (\(FairScene.boothCosts[i]))  ·  \(save.fairTokens) STAR TOKENS" : "THE \(f.name.uppercased()) OPENS 9 AM - 6 PM")
             return
         }
+        for spot in IslandSpot.allCases {
+            let c = world.center(spot.tile.0, spot.tile.1)
+            let at = CGPoint(x: c.x, y: c.y - (spot.solid ? WorldMap.ts : 0))
+            guard hypot(at.x - pp.x, at.y - pp.y) < 50 else { continue }
+            if spot == .bottle && bottleSprite?.isHidden == true { continue }
+            action = .island(spot)
+            setPrompt(["SPACE: TALK TO KEEPER MAE (LIGHTHOUSE)", "SPACE: ENTER THE OLD WHALER'S CABIN", "SPACE: DIG AT THE X", "SPACE: OPEN THE MESSAGE IN A BOTTLE"][IslandSpot.allCases.firstIndex(of: spot)!])
+            return
+        }
         if hypot(world.mailboxSpot.x - pp.x, world.mailboxSpot.y - pp.y) < 46 {
             action = .mail
             setPrompt("SPACE: READ THE MORNING PAPER" + (save.paperReadDay < save.day ? " (NEW!)" : ""))
@@ -2207,6 +2345,7 @@ final class MapScene: BaseScene {
             case .gas: fillUp(car: true, boat: true)
             case .mail: Sound.play("Pop"); Game.shared.presentScene(NewspaperScene(size: Game.sceneSize))
             case .pot(let key): emptyPot(key)
+            case .island(let spot): useIsland(spot)
             case .fair(let i): Sound.play("Pop", volume: 0.3); Game.shared.presentScene(FairScene.booth(i))
             case .forage(let key): pickForage(key)
             case .talk(let n): openDialog(n)
@@ -2229,6 +2368,9 @@ final class MapScene: BaseScene {
             if nearFuelDock { fillUp(car: false, boat: true) }
         case Key.t:
             if inBoat { toggleTrolling() }
+        case Key.n:
+            Music.shared.toggle()
+            toast(Music.shared.enabled ? "MUSIC ON" : "MUSIC OFF")
         case Key.p:
             if !inBoat && !driving { setCrabPot() }
         case Key.x:

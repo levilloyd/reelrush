@@ -38,6 +38,7 @@ final class FairScene: BaseScene {
     private var meter = SKSpriteNode(), hook = SKSpriteNode(), ring = SKSpriteNode(), wheel = SKSpriteNode()
 
     override func sceneDidAppear() {
+        Music.shared.play(.fair)
         guard !built else { return }
         built = true
         backgroundColor = PColor(0x1E2A4A).ns

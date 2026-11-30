@@ -9,7 +9,7 @@ mkdir -p build
 
 echo "▸ Compiling…"
 swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos13.0" \
-    -framework AppKit -framework SpriteKit \
+    -framework AppKit -framework SpriteKit -framework AVFoundation \
     Sources/ReelRush/*.swift -o "$BIN"
 
 echo "▸ Bundling app…"
