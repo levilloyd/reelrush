@@ -50,6 +50,8 @@ final class Game {
 
     /// Where the fishing scene returns to (nil = the map).
     var fishingReturn: SKScene?
+    /// Set when the game warden catches you mid-fishing; the map shows his ticket on return.
+    var pendingWarden: License?
     func leaveFishing() {
         if let r = fishingReturn { fishingReturn = nil; present(r) } else { showMap() }
     }

@@ -207,6 +207,107 @@ final class BoatShedScene: BaseScene {
     }
 }
 
+// MARK: - Garage
+
+/// Like the boat shed, but for cars: choose which car you'll drive.
+final class GarageScene: BaseScene {
+    private var selected = 0
+    private let content = SKNode()
+    private let feedback = inkLabel("", scale: 3)
+    private var built = false
+
+    override func sceneDidAppear() {
+        guard !built else { return }
+        built = true
+        backgroundColor = PColor(0x2A1408).ns
+        let paper = panelSprite(1264, 788, scale: 4)
+        paper.position = CGPoint(x: 640, y: 400)
+        addChild(paper)
+        let t = inkLabel("GARAGE", scale: 5)
+        t.position = CGPoint(x: 640, y: 746)
+        addChild(t)
+        addChild(content)
+        feedback.position = CGPoint(x: 640, y: 96)
+        addChild(feedback)
+        let help = inkLabel("←→: CHOOSE   SPACE: DRIVE THIS ONE   ESC: LEAVE", scale: 2, color: PColor(0x9A6A3A))
+        help.position = CGPoint(x: 640, y: 44)
+        addChild(help)
+        if let c = Game.shared.save.car, let i = Game.shared.save.carsOwned.firstIndex(of: c) { selected = i }
+        rebuild()
+    }
+
+    private func rebuild() {
+        content.removeAllChildren()
+        let s = Game.shared.save
+        let lic = s.hasLicense(.driving) ? "DRIVER'S LICENSE: VALID \(s.licenseDaysLeft(.driving)) DAYS" : "NO DRIVER'S LICENSE - GET ONE AT THE TOWN HALL!"
+        let status = inkLabel(lic, scale: 2, color: s.hasLicense(.driving) ? PColor(0x2E8A2A) : PColor(0xC8281A))
+        status.position = CGPoint(x: 640, y: 690)
+        content.addChild(status)
+        let owned = s.carsOwned.compactMap { Car.byID[$0] }
+        if owned.isEmpty {
+            let e = inkLabel("NO CARS YET.\nBUY ONE AT THE AUTO SHOP IN TOWN.", scale: 4, color: PColor(0x9A7A5A))
+            e.position = CGPoint(x: 640, y: 420)
+            content.addChild(e)
+            return
+        }
+        selected = min(selected, owned.count - 1)
+        for (i, c) in owned.enumerated() {
+            let col = i % 4, row = i / 4
+            let card = panelSprite(280, 250, scale: 2, style: i == selected ? .slotLit : .slot)
+            card.position = CGPoint(x: 220 + CGFloat(col) * 280, y: 520 - CGFloat(row) * 260)
+            content.addChild(card)
+            let floor = SKSpriteNode(color: PColor(0x8A8E96).ns, size: CGSize(width: 240, height: 14))
+            floor.position = CGPoint(x: 0, y: 52)
+            card.addChild(floor)
+            let car = pixelSprite(CarArt.side(c), scale: 3)
+            car.anchorPoint = CGPoint(x: 0.5, y: 0)
+            car.position = CGPoint(x: 0, y: 54)
+            card.addChild(car)
+            let n = inkLabel(c.name.uppercased(), scale: 3)
+            n.position = CGPoint(x: 0, y: 14)
+            card.addChild(n)
+            let tow = inkLabel(c.tow == 0 ? "CAN'T TOW" : (c.tow == 1 ? "TOWS SMALL TRAILERS" : "TOWS ANY TRAILER"), scale: 1.5, color: PColor(0x7A5A3A))
+            tow.position = CGPoint(x: 0, y: -16)
+            card.addChild(tow)
+            let f = s.fuelLevel(c.id)
+            let gas = inkLabel("GAS \(Int((f * 100).rounded()))%  ·  \(Int(c.tank)) GAL TANK", scale: 1.5,
+                               color: f <= 0.2 ? PColor(0xC8281A) : PColor(0x2A64C8))
+            gas.position = CGPoint(x: 0, y: -40)
+            card.addChild(gas)
+            if s.car == c.id {
+                let h = inkLabel("YOUR RIDE", scale: 3, color: PColor(0x2E8A2A))
+                h.position = CGPoint(x: 0, y: -86)
+                card.addChild(h)
+            }
+        }
+    }
+
+    override func keyPressed(_ key: UInt16) {
+        let n = Game.shared.save.carsOwned.count
+        switch key {
+        case Key.left, Key.a: selected = max(0, selected - 1); rebuild()
+        case Key.right, Key.d: selected = min(max(0, n - 1), selected + 1); rebuild()
+        case Key.up, Key.w: selected = max(0, selected - 4); rebuild()
+        case Key.down, Key.s: selected = min(max(0, n - 1), selected + 4); rebuild()
+        case Key.space, Key.ret, Key.enter:
+            guard n > 0 else { return }
+            let id = Game.shared.save.carsOwned[selected]
+            Game.shared.save.car = id
+            Game.shared.save.persist()
+            feedback.text = "THE \(Car.byID[id]!.name.uppercased()) IS READY OUTSIDE!"
+            feedback.textColor = PColor(0x2E8A2A)
+            Sound.play("Tink", volume: 0.4)
+            rebuild()
+        case Key.esc:
+            let map = Game.shared.mapScene
+            map.placeAt(map.world.building(.garage).door)
+            map.parkAtGarage = true
+            Game.shared.showMap()
+        default: break
+        }
+    }
+}
+
 // MARK: - Kids' room
 
 final class KidsRoomScene: BaseScene {
@@ -344,6 +445,22 @@ final class BookScene: BaseScene {
     private var selected = 0
     private let content = SKNode()
     private var built = false
+    private let feedback = inkLabel("", scale: 2)
+    /// Reading from the backpack shows only the books you carry; ESC goes back to `returnTo`.
+    private var fromBag = false
+    private var returnTo: SKScene?
+
+    static func carried(open h: String?, returnTo: SKScene?) -> BookScene {
+        let b = BookScene(size: Game.sceneSize)
+        b.fromBag = true
+        b.returnTo = returnTo
+        if let h, let i = Game.shared.save.bagBooks.firstIndex(of: h) { b.selected = i }
+        return b
+    }
+
+    private var shelf: [Habitat] {
+        fromBag ? Game.shared.save.bagBooks.compactMap { Habitat(rawValue: $0) } : Habitat.allCases
+    }
 
     override func sceneDidAppear() {
         guard !built else { return }
@@ -352,11 +469,14 @@ final class BookScene: BaseScene {
         let paper = panelSprite(1264, 788, scale: 4)
         paper.position = CGPoint(x: 640, y: 400)
         addChild(paper)
-        let t = inkLabel("BOOKSHELF", scale: 5)
+        let t = inkLabel(fromBag ? "BOOKS IN YOUR BAG" : "BOOKSHELF", scale: 5)
         t.position = CGPoint(x: 640, y: 746)
         addChild(t)
         addChild(content)
-        let help = inkLabel("↑↓: CHOOSE BOOK   SPACE: READ (PERMANENT FISHING BONUS)   ESC: BACK", scale: 2, color: PColor(0x9A6A3A))
+        feedback.position = CGPoint(x: 230, y: 70)
+        addChild(feedback)
+        let help = inkLabel("↑↓: CHOOSE BOOK   SPACE: READ (PERMANENT FISHING BONUS)   " + (fromBag ? "" : "T: TAKE / PUT BACK IN BAG   ") + "ESC: BACK",
+                            scale: 2, color: PColor(0x9A6A3A))
         help.position = CGPoint(x: 640, y: 40)
         addChild(help)
         rebuild()
@@ -365,7 +485,15 @@ final class BookScene: BaseScene {
     private func rebuild() {
         content.removeAllChildren()
         let s = Game.shared.save
-        for (i, h) in Habitat.allCases.enumerated() {
+        let list = shelf
+        guard !list.isEmpty else {
+            let e = inkLabel("NO BOOKS IN YOUR BAG.\nTAKE SOME FROM THE BOOKSHELF AT HOME (T).", scale: 4, color: PColor(0x9A7A5A))
+            e.position = CGPoint(x: 640, y: 400)
+            content.addChild(e)
+            return
+        }
+        selected = min(selected, list.count - 1)
+        for (i, h) in list.enumerated() {
             let read = s.booksRead.contains(h.rawValue)
             let row = panelSprite(380, 38, scale: 2, style: i == selected ? .slotLit : .slot)
             row.position = CGPoint(x: 230, y: 690 - CGFloat(i) * 41)
@@ -377,12 +505,13 @@ final class BookScene: BaseScene {
             let n = inkLabel("\(h.spotName.uppercased())", scale: 2, align: .left)
             n.position = CGPoint(x: -150, y: 0)
             row.addChild(n)
-            let r = inkLabel(read ? "READ" : "UNREAD", scale: 2, color: read ? PColor(0x2E8A2A) : PColor(0x9A7A5A), align: .right)
+            let inBag = !fromBag && s.bagBooks.contains(h.rawValue)
+            let r = inkLabel(inBag ? "IN BAG" : (read ? "READ" : "UNREAD"), scale: 2, color: inBag ? PColor(0x2A64C8) : (read ? PColor(0x2E8A2A) : PColor(0x9A7A5A)), align: .right)
             r.position = CGPoint(x: 170, y: 0)
 
             row.addChild(r)
         }
-        let h = Habitat.allCases[selected]
+        let h = list[selected]
         let page = panelSprite(800, 650, scale: 2, style: .slot)
         page.position = CGPoint(x: 840, y: 392)
         content.addChild(page)
@@ -427,16 +556,34 @@ final class BookScene: BaseScene {
     override func keyPressed(_ key: UInt16) {
         switch key {
         case Key.up, Key.w: selected = max(0, selected - 1); rebuild()
-        case Key.down, Key.s: selected = min(Habitat.allCases.count - 1, selected + 1); rebuild()
+        case Key.down, Key.s: selected = min(max(0, shelf.count - 1), selected + 1); rebuild()
+        case Key.t where !fromBag:
+            let h = shelf[selected].rawValue
+            let game = Game.shared
+            if let i = game.save.bagBooks.firstIndex(of: h) {
+                game.save.bagBooks.remove(at: i)
+                feedback.text = "PUT IT BACK ON THE SHELF."
+            } else if game.save.bagFree > 0 {
+                game.save.bagBooks.append(h)
+                feedback.text = "PACKED IT IN YOUR BAG! READ IT ANYWHERE (I)."
+            } else {
+                feedback.text = "YOUR BAG IS FULL!"
+                Sound.play("Funk", volume: 0.3)
+            }
+            game.save.persist()
+            Sound.play("Tink", volume: 0.3)
+            rebuild()
         case Key.space, Key.ret, Key.enter:
-            let h = Habitat.allCases[selected].rawValue
+            guard !shelf.isEmpty else { return }
+            let h = shelf[selected].rawValue
             if !Game.shared.save.booksRead.contains(h) {
                 Game.shared.save.booksRead.append(h)
                 Game.shared.save.persist()
                 Sound.play("Glass", volume: 0.4)
                 rebuild()
             }
-        case Key.esc: Game.shared.showHouse()
+        case Key.esc:
+            if fromBag { if let r = returnTo { Game.shared.presentScene(r) } else { Game.shared.showMap() } } else { Game.shared.showHouse() }
         default: break
         }
     }

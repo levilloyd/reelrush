@@ -662,6 +662,13 @@ final class FishingScene: BaseScene {
 
     private func cast() {
         guard !Game.shared.save.coolerFull || charterActive else { return }
+        // The warden patrols the valley's waters (not the mine). No license? He may stop you.
+        let g = Game.shared
+        if g.fishingReturn == nil && !g.save.hasLicense(.fishing) && Double.random(in: 0..<1) < Warden.fishChance {
+            g.pendingWarden = .fishing
+            g.leaveFishing()
+            return
+        }
         guard Game.shared.save.spend(Energy.cast) else {
             message.text = "TOO TIRED TO CAST!"
             message.textColor = PColor(0xFF8A7A)

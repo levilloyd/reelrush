@@ -50,7 +50,7 @@ struct TreeSpot {
     var key: String { "\(x),\(y)" }
 }
 
-enum BuildingKind: String { case tackle, general, house, cottageA, cottageB, cottageC, mine, fountain, shed, boatShed, autos, villa }
+enum BuildingKind: String { case tackle, general, house, cottageA, cottageB, cottageC, mine, fountain, shed, boatShed, autos, villa, townHall, gas, garage }
 
 struct Building {
     let kind: BuildingKind
@@ -73,25 +73,44 @@ final class WorldMap {
     private(set) var trees: [TreeSpot] = []
     private(set) var lamps: [CGPoint] = []
     let buildings: [Building] = [
-        Building(kind: .tackle, x: 116, y: 92, w: 4, h: 3),
-        Building(kind: .general, x: 126, y: 92, w: 5, h: 3),
-        Building(kind: .cottageA, x: 138, y: 92, w: 4, h: 3),
-        Building(kind: .cottageB, x: 113, y: 80, w: 4, h: 3),
-        Building(kind: .cottageC, x: 140, y: 80, w: 4, h: 3),
+        // Town, Pelican-Town style: shops face Main Street (row y 88) and South Street (row y 80),
+        // homes line the back lane, and the square with the fountain sits in the middle.
+        Building(kind: .tackle, x: 113, y: 88, w: 4, h: 3),
+        Building(kind: .general, x: 118, y: 88, w: 5, h: 3),
+        Building(kind: .cottageA, x: 134, y: 88, w: 4, h: 3),
+        Building(kind: .cottageB, x: 139, y: 88, w: 4, h: 3),
+        Building(kind: .cottageC, x: 139, y: 80, w: 4, h: 3),
         Building(kind: .house, x: 58, y: 72, w: 4, h: 3),
         Building(kind: .mine, x: 82, y: 119, w: 3, h: 2),
-        Building(kind: .fountain, x: 128, y: 83, w: 2, h: 2),
+        Building(kind: .fountain, x: 127, y: 82, w: 2, h: 2),
         Building(kind: .shed, x: 65, y: 72, w: 3, h: 2),
         Building(kind: .boatShed, x: 51, y: 72, w: 4, h: 3),
-        Building(kind: .autos, x: 132, y: 77, w: 5, h: 3),
-        Building(kind: .villa, x: 120, y: 77, w: 4, h: 3, variant: 0),
-        Building(kind: .villa, x: 110, y: 86, w: 4, h: 3, variant: 1),
-        Building(kind: .villa, x: 144, y: 86, w: 4, h: 3, variant: 2),
-        Building(kind: .villa, x: 110, y: 96, w: 4, h: 3, variant: 3),
-        Building(kind: .villa, x: 142, y: 96, w: 4, h: 3, variant: 4),
+        Building(kind: .garage, x: 45, y: 72, w: 5, h: 3),
+        Building(kind: .autos, x: 118, y: 80, w: 5, h: 3),
+        Building(kind: .townHall, x: 133, y: 80, w: 5, h: 3),
+        Building(kind: .gas, x: 113, y: 80, w: 4, h: 2),
+        Building(kind: .villa, x: 113, y: 94, w: 4, h: 3, variant: 0),
+        Building(kind: .villa, x: 118, y: 94, w: 4, h: 3, variant: 1),
+        Building(kind: .villa, x: 126, y: 94, w: 4, h: 3, variant: 2),
+        Building(kind: .villa, x: 134, y: 94, w: 4, h: 3, variant: 3),
+        Building(kind: .villa, x: 139, y: 94, w: 4, h: 3, variant: 4),
     ]
-    let boardTile = (x: 123, y: 89)
-    let plazaRect = (x: 110, y: 76, w: 38, h: 24)
+    let boardTile = (x: 125, y: 84)
+    /// The whole town (streets, square, park and homes).
+    let plazaRect = (x: 111, y: 77, w: 34, h: 21)
+    /// Cobblestone streets: (x, y, w, h) in tiles.
+    static let streets: [(Int, Int, Int, Int)] = [
+        (111, 86, 34, 2),   // Main Street
+        (111, 78, 34, 2),   // South Street
+        (111, 93, 34, 1),   // back lane (homes)
+        (111, 78, 2, 16),   // west avenue
+        (143, 78, 2, 16),   // east avenue
+        (124, 80, 9, 8),    // town square
+        (128, 88, 2, 5),    // park alley
+    ]
+    /// Town trees (solid, not choppable) and decorations (walk-through).
+    static let townTrees: [(Int, Int)] = [(124, 91), (133, 91), (124, 88), (133, 88)]
+    private(set) var decor: [(DecorKind, CGPoint)] = []
     let farmRect = (x: 48, y: 54, w: 24, h: 13)   // tillable interior
 
     func building(_ k: BuildingKind) -> Building { buildings.first { $0.kind == k }! }
@@ -238,8 +257,8 @@ final class WorldMap {
             }
         }
 
-        for y in plazaRect.y..<(plazaRect.y + plazaRect.h) {
-            for x in plazaRect.x..<(plazaRect.x + plazaRect.w) where self[x, y] == .grass { self[x, y] = .plaza }
+        for (sx, sy, sw, sh) in Self.streets {
+            for y in sy..<(sy + sh) { for x in sx..<(sx + sw) where self[x, y] == .grass || self[x, y] == .plaza { self[x, y] = .plaza } }
         }
         for y in (farmRect.y - 1)...(farmRect.y + farmRect.h) {
             for x in (farmRect.x - 1)...(farmRect.x + farmRect.w) {
@@ -254,6 +273,7 @@ final class WorldMap {
             for y in b.y..<(b.y + b.h) { for x in b.x..<(b.x + b.w) { self[x, y] = .building } }
         }
         self[boardTile.x, boardTile.y] = .building
+        for (x, y) in Self.townTrees { self[x, y] = .building }
 
         let prefs: [(Habitat, Double, Double)] = [
             (.pond, 100, 105), (.lake, 30, 50), (.river, 92, 89), (.stream, 30, 122),
@@ -264,10 +284,24 @@ final class WorldMap {
 
         layPaths()
 
-        let p = plazaRect
-        lamps = [center(p.x + 1, p.y + 1), center(p.x + p.w - 2, p.y + 1), center(p.x + 1, p.y + p.h - 2),
-                 center(p.x + p.w - 2, p.y + p.h - 2), center(121, 89), center(133, 89),
-                 center(building(.house).x - 1, building(.house).y - 1)]
+        // Dirt paths that wandered through town become grass again: the streets connect every door.
+        for y in 80...92 { for x in 113...142 where self[x, y] == .path { self[x, y] = .grass } }
+        // One tidy entrance from the south road instead of a dirt track to every shop.
+        for y in 76...77 { for x in 113...142 where self[x, y] == .path && !(127...129).contains(x) { self[x, y] = .grass } }
+        for y in 76...77 { for x in 128...129 where self[x, y] == .grass { self[x, y] = .path } }
+        lamps = [(117, 85), (121, 85), (133, 85), (138, 85), (117, 92), (138, 92), (117, 77), (138, 77), (111, 85), (144, 85)].map { center($0.0, $0.1) }
+            + [center(building(.house).x - 1, building(.house).y - 1)]
+        decor = [
+            (.bench, center(126, 80)), (.bench, center(130, 80)),
+            (.flowerbed, center(124, 83)), (.flowerbed, center(132, 83)),
+            (.flowerbed, center(126, 89)), (.flowerbed, center(131, 89)),
+            (.flowerbed, center(126, 91)), (.flowerbed, center(131, 91)),
+            (.bench, center(127, 92)), (.bench, center(130, 92)),
+            (.hedge, center(117, 88)), (.hedge, center(117, 80)), (.hedge, center(138, 88)), (.hedge, center(138, 80)),
+            (.hedge, center(123, 88)), (.hedge, center(123, 80)),
+            (.planter, center(113, 87)), (.planter, center(142, 87)), (.planter, center(113, 79)), (.planter, center(142, 79)),
+            (.hedge, center(117, 94)), (.hedge, center(125, 94)), (.hedge, center(130, 94)), (.hedge, center(138, 94)),
+        ]
         if let pierStart = (0..<Self.cols).first(where: { self[$0, Self.pierRows[1]] == .pier }) {
             lamps.append(center(pierStart - 1, Self.pierRows[1] + 1))
         }
@@ -365,6 +399,23 @@ final class WorldMap {
     /// Named offshore fishing zones (for the big map).
     var zones: [(String, CGPoint)] {
         [("KELP FOREST", center(205, 40)), ("ABYSSAL TRENCH", center(258, 160)), ("PARADISE ISLE", center(236, 109))]
+    }
+
+    /// School spots for every body of water. Open water is preferred; narrow streams and pools use whatever water they have.
+    func schoolSpotsByHabitat() -> [Habitat: [(Int, Int)]] {
+        var open: [Habitat: [(Int, Int)]] = [:], any: [Habitat: [(Int, Int)]] = [:]
+        for y in 1..<(Self.rows - 1) {
+            for x in 1..<(Self.cols - 1) {
+                guard case .water(let h) = self[x, y], h != .cavern else { continue }
+                var n = 0
+                for dy in -1...1 { for dx in -1...1 where self[x + dx, y + dy] == .water(h) { n += 1 } }
+                if n == 9 { open[h, default: []].append((x, y)) }
+                if n >= 4 { any[h, default: []].append((x, y)) }
+            }
+        }
+        var out: [Habitat: [(Int, Int)]] = [:]
+        for h in Set(open.keys).union(any.keys) { out[h] = (open[h]?.isEmpty == false) ? open[h] : any[h] }
+        return out
     }
 
     func schoolCandidates() -> [(Int, Int)] {

@@ -288,7 +288,7 @@ struct FishSpecies {
         f("bullhead", "Brown Bullhead", .pond, .uncommon, 20...40, 24, 0.38, .sinker, .catfish, .plain, 0x6A5030, 0xC8B080, 0x3A2A18, .night, "SF"),
         f("crappie", "Black Crappie", .pond, .uncommon, 15...35, 26, 0.42, .floater, .tall, .spots, 0xB8C0A8, 0xEEF0E0, 0x2A3A2A, .dawnDusk, "PW"),
         f("koi", "Koi", .pond, .rare, 30...70, 70, 0.60, .smooth, .normal, .spots, 0xF4F1EA, 0xFFFFFF, 0xE0522D, .day, "SF"),
-        f("lotuskoi", "Lotus Koi", .pond, .legendary, 60...100, 400, 0.88, .floater, .normal, .spots, 0xF7C6E0, 0xFFF0F8, 0xD94C9A, .night, "S"),
+        f("lotuskoi", "Golden Tench", .pond, .legendary, 60...100, 400, 0.88, .floater, .normal, .spots, 0xF7C6E0, 0xFFF0F8, 0xD94C9A, .night, "S"),
         // Lake
         f("perch", "Yellow Perch", .lake, .common, 15...30, 10, 0.20, .smooth, .normal, .stripes, 0xC9B23A, 0xF2E9B0, 0x3D4A1E, .day, "PFW"),
         f("lmbass", "Largemouth Bass", .lake, .common, 25...55, 14, 0.30, .mixed, .normal, .plain, 0x5E7D3A, 0xDDE3B5, 0x3D5226, .dawnDusk, "PS"),
@@ -297,7 +297,7 @@ struct FishSpecies {
         f("whitefish", "Lake Whitefish", .lake, .uncommon, 35...60, 28, 0.40, .smooth, .normal, .plain, 0xB8C4CC, 0xF0F4F8, 0x6A7A88, .allDay, "FW"),
         f("pike", "Northern Pike", .lake, .rare, 50...120, 90, 0.65, .darter, .long, .spots, 0x5C7A45, 0xE6EAC8, 0xD6E3A0, .dawnDusk, "PF"),
         f("muskie", "Muskellunge", .lake, .rare, 70...140, 130, 0.78, .darter, .long, .stripes, 0x8A8A5A, 0xE8E4C8, 0x4A4A2A, .dawnDusk, "SF"),
-        f("oldwhiskers", "Old Whiskers", .lake, .legendary, 120...250, 500, 0.90, .sinker, .catfish, .plain, 0x4A4A55, 0x9A9AA5, 0x2A2A33, .night, "F", rain: true),
+        f("oldwhiskers", "Blue Catfish", .lake, .legendary, 120...250, 500, 0.90, .sinker, .catfish, .plain, 0x4A4A55, 0x9A9AA5, 0x2A2A33, .night, "F", rain: true),
         // River
         f("chub", "Creek Chub", .river, .common, 10...25, 7, 0.15, .smooth, .normal, .plain, 0x9AA5B0, 0xE8ECEF, 0x6E7A85, .allDay, "PSF"),
         f("smbass", "Smallmouth Bass", .river, .common, 25...50, 15, 0.32, .darter, .normal, .stripes, 0x8A7A3A, 0xE0D8A8, 0x4A3F1A, .dawnDusk, "SF"),
@@ -315,36 +315,36 @@ struct FishSpecies {
         f("browntrout", "Brown Trout", .stream, .uncommon, 30...70, 40, 0.55, .darter, .normal, .spots, 0x8A6A3A, 0xF0D890, 0xC83A2A, .night, "FW"),
         f("cutthroat", "Cutthroat Trout", .stream, .rare, 30...70, 85, 0.68, .darter, .normal, .spots, 0xA8A060, 0xF2E0B0, 0xD43A2A, .dawnDusk, "PS"),
         f("steelhead", "Steelhead", .stream, .rare, 60...100, 120, 0.76, .floater, .normal, .spots, 0x8AA0B8, 0xF4E8E8, 0xE87A8A, .dawnDusk, "PW"),
-        f("glacierchar", "Glacier Char", .stream, .legendary, 60...110, 480, 0.90, .mixed, .normal, .spots, 0xBFE8F5, 0xFFFFFF, 0x5AB8E0, .night, "W"),
+        f("glacierchar", "Siberian Taimen", .stream, .legendary, 80...150, 480, 0.90, .mixed, .long, .spots, 0xBFE8F5, 0xFFFFFF, 0x5AB8E0, .night, "W"),
         // Swamp
-        f("mudminnow", "Mudminnow", .swamp, .common, 6...14, 7, 0.15, .smooth, .normal, .plain, 0x6A6A3A, 0xA8A070, 0x4A4A28, .allDay, "PSFW"),
+        f("mudminnow", "Central Mudminnow", .swamp, .common, 6...14, 7, 0.15, .smooth, .normal, .plain, 0x6A6A3A, 0xA8A070, 0x4A4A28, .allDay, "PSFW"),
         f("bowfin", "Bowfin", .swamp, .common, 40...80, 15, 0.32, .sinker, .long, .spots, 0x5A6A3A, 0xC8C890, 0x2E3A1E, .dawnDusk, "SF"),
         f("warmouth", "Warmouth", .swamp, .common, 12...25, 10, 0.22, .smooth, .round, .spots, 0x6A5A3A, 0xD8B880, 0x8A2A2A, .dawnDusk, "PS"),
-        f("snakehead", "Snakehead", .swamp, .uncommon, 40...90, 36, 0.50, .darter, .long, .stripes, 0x6A5A3A, 0xC8B890, 0x3A2A1A, .day, "S"),
+        f("snakehead", "Northern Snakehead", .swamp, .uncommon, 40...90, 36, 0.50, .darter, .long, .stripes, 0x6A5A3A, 0xC8B890, 0x3A2A1A, .day, "S"),
         f("pickerel", "Chain Pickerel", .swamp, .uncommon, 30...60, 30, 0.50, .darter, .long, .stripes, 0x6A7A3A, 0xE0E0B0, 0x2E3A1E, .day, "FW"),
         f("swampeel", "Swamp Eel", .swamp, .rare, 50...100, 88, 0.68, .mixed, .long, .plain, 0x4A5A2A, 0xB8B070, 0xD8C84A, .night, "SF"),
         f("flathead", "Flathead Catfish", .swamp, .rare, 60...130, 110, 0.72, .sinker, .catfish, .spots, 0x7A6A3A, 0xD8C8A0, 0x4A3A1A, .night, "S"),
-        f("boglurker", "Bog Lurker", .swamp, .legendary, 150...300, 540, 0.92, .sinker, .angler, .spots, 0x3A4A2A, 0x6A7A4A, 0x9AE84A, .night, "F", rain: true),
+        f("boglurker", "Arapaima", .swamp, .legendary, 180...300, 540, 0.92, .sinker, .long, .spots, 0x4A5A3A, 0xC8C090, 0xC83A2A, .night, "F", rain: true),
         // Ocean
-        f("sardine", "Sardine", .ocean, .common, 10...22, 6, 0.15, .darter, .long, .plain, 0x6A8DB8, 0xEAF2FA, 0x3A5A85, .day, "PS"),
-        f("mackerel", "Mackerel", .ocean, .common, 25...45, 12, 0.30, .smooth, .normal, .stripes, 0x2E7D8A, 0xE6EEF0, 0x1E3E4A, .dawnDusk, "SF"),
-        f("flounder", "Flounder", .ocean, .common, 20...45, 13, 0.28, .sinker, .round, .spots, 0x8A7A5A, 0xEEE4D0, 0x5A4A30, .allDay, "FW"),
-        f("puffer", "Pufferfish", .ocean, .uncommon, 15...35, 28, 0.42, .floater, .round, .spots, 0xE8C84A, 0xFFF5D0, 0x8A6A1A, .day, "S"),
+        f("sardine", "Pacific Sardine", .ocean, .common, 10...22, 6, 0.15, .darter, .long, .plain, 0x6A8DB8, 0xEAF2FA, 0x3A5A85, .day, "PS"),
+        f("mackerel", "Atlantic Mackerel", .ocean, .common, 25...45, 12, 0.30, .smooth, .normal, .stripes, 0x2E7D8A, 0xE6EEF0, 0x1E3E4A, .dawnDusk, "SF"),
+        f("flounder", "Summer Flounder", .ocean, .common, 20...45, 13, 0.28, .sinker, .round, .spots, 0x8A7A5A, 0xEEE4D0, 0x5A4A30, .allDay, "FW"),
+        f("puffer", "Northern Puffer", .ocean, .uncommon, 15...35, 28, 0.42, .floater, .round, .spots, 0xE8C84A, 0xFFF5D0, 0x8A6A1A, .day, "S"),
         f("redsnapper", "Red Snapper", .ocean, .uncommon, 30...70, 40, 0.50, .sinker, .normal, .plain, 0xE05A4A, 0xFFD0C0, 0xA82A2A, .day, "SF"),
         f("stripedbass", "Striped Bass", .ocean, .uncommon, 40...90, 38, 0.52, .darter, .normal, .stripes, 0xB8C0C8, 0xF0F4F8, 0x2A3440, .dawnDusk, "PF"),
-        f("barracuda", "Barracuda", .ocean, .rare, 60...150, 100, 0.72, .darter, .long, .stripes, 0x8A9AA8, 0xE8EEF2, 0x2A3A48, .day, "SW"),
+        f("barracuda", "Great Barracuda", .ocean, .rare, 60...150, 100, 0.72, .darter, .long, .stripes, 0x8A9AA8, 0xE8EEF2, 0x2A3A48, .day, "SW"),
         f("blacktip", "Blacktip Reef Shark", .ocean, .uncommon, 90...180, 85, 0.62, .darter, .shark, .plain, 0x7A8A98, 0xEEF2F4, 0x1A1A22, .dawnDusk, "PSF"),
-        f("coralqueen", "Coral Queen", .ocean, .legendary, 30...60, 450, 0.88, .mixed, .tall, .stripes, 0x3A6AE8, 0xF2D23A, 0xF2D23A, .day, "P"),
+        f("coralqueen", "Queen Angelfish", .ocean, .legendary, 30...60, 450, 0.88, .mixed, .tall, .stripes, 0x3A6AE8, 0xF2D23A, 0xF2D23A, .day, "P"),
         // Lagoon
-        f("butterfly", "Butterflyfish", .lagoon, .common, 10...20, 11, 0.20, .smooth, .tall, .stripes, 0xF2D84A, 0xFFF2B0, 0x2A2A2A, .day, "PSFW"),
-        f("parrotfish", "Parrotfish", .lagoon, .common, 30...60, 16, 0.30, .mixed, .normal, .plain, 0x3AC8A0, 0x8AE8F0, 0xE85AA0, .day, "SF"),
+        f("butterfly", "Foureye Butterfly", .lagoon, .common, 10...20, 11, 0.20, .smooth, .tall, .stripes, 0xF2D84A, 0xFFF2B0, 0x2A2A2A, .day, "PSFW"),
+        f("parrotfish", "Stoplight Parrotfish", .lagoon, .common, 30...60, 16, 0.30, .mixed, .normal, .plain, 0x3AC8A0, 0x8AE8F0, 0xE85AA0, .day, "SF"),
         f("sergeant", "Sergeant Major", .lagoon, .common, 10...20, 9, 0.20, .darter, .tall, .stripes, 0xE8E070, 0xF8F8D0, 0x2A2A2A, .day, "PS"),
         f("bluetang", "Blue Tang", .lagoon, .uncommon, 15...30, 34, 0.48, .darter, .tall, .plain, 0x2A5AE8, 0x4A8AF2, 0xF2D23A, .day, "SW"),
-        f("trigger", "Triggerfish", .lagoon, .uncommon, 25...50, 36, 0.50, .mixed, .tall, .spots, 0x4A6AA8, 0xD8C890, 0xE8A03A, .day, "FW"),
+        f("trigger", "Queen Triggerfish", .lagoon, .uncommon, 25...50, 36, 0.50, .mixed, .tall, .spots, 0x4A6AA8, 0xD8C890, 0xE8A03A, .day, "FW"),
         f("bonefish", "Bonefish", .lagoon, .rare, 40...80, 95, 0.74, .darter, .normal, .plain, 0xC8D0D8, 0xF4F8FC, 0x7A8A9A, .dawnDusk, "PS"),
-        f("lionfish", "Lionfish", .lagoon, .rare, 20...40, 92, 0.70, .floater, .tall, .stripes, 0xE8E0D0, 0xFFF4E8, 0xC83A2A, .night, "FW"),
+        f("lionfish", "Red Lionfish", .lagoon, .rare, 20...40, 92, 0.70, .floater, .tall, .stripes, 0xE8E0D0, 0xFFF4E8, 0xC83A2A, .night, "FW"),
         f("lemonshark", "Lemon Shark", .lagoon, .uncommon, 150...280, 90, 0.60, .smooth, .shark, .plain, 0xC8B870, 0xF4F0D8, 0x9A8A4A, .dawnDusk, "PSF"),
-        f("sunsetmarlin", "Sunset Marlin", .lagoon, .legendary, 200...400, 560, 0.93, .darter, .sword, .stripes, 0xE86A3A, 0xFFD0A0, 0x6A2AA8, .dawnDusk, "S"),
+        f("sunsetmarlin", "Sailfish", .lagoon, .legendary, 200...400, 560, 0.93, .darter, .sword, .stripes, 0x2A4A8A, 0xE8EEF4, 0x3A6AE8, .dawnDusk, "S"),
         // Deep sea
         f("cod", "Atlantic Cod", .deepSea, .common, 40...90, 18, 0.30, .sinker, .normal, .spots, 0x9A8A6A, 0xEDE6D6, 0x5A4E3A, .allDay, "FW"),
         f("haddock", "Haddock", .deepSea, .common, 35...70, 15, 0.28, .sinker, .normal, .plain, 0x7A7A82, 0xE8E8EC, 0x2A2A30, .day, "PW"),
@@ -352,50 +352,50 @@ struct FishSpecies {
         f("halibut", "Pacific Halibut", .deepSea, .uncommon, 80...200, 70, 0.60, .sinker, .round, .spots, 0x6A5A40, 0xF0EEE8, 0x4A3A28, .allDay, "PS"),
         f("mahimahi", "Mahi-Mahi", .deepSea, .uncommon, 80...150, 65, 0.62, .darter, .normal, .spots, 0x3AA86A, 0xF2D23A, 0x2A6AC8, .day, "S"),
         f("swordfish", "Swordfish", .deepSea, .rare, 150...400, 150, 0.75, .darter, .sword, .plain, 0x3A4A7A, 0xCDD6E8, 0x22305A, .night, "SF"),
-        f("angler", "Anglerfish", .deepSea, .rare, 30...100, 130, 0.70, .sinker, .angler, .plain, 0x3A2E3A, 0x5A4A5A, 0xF2E85A, .night, "FW"),
+        f("angler", "Humpback Anglerfish", .deepSea, .rare, 30...100, 130, 0.70, .sinker, .angler, .plain, 0x3A2E3A, 0x5A4A5A, 0xF2E85A, .night, "FW"),
         f("greatwhite", "Great White Shark", .deepSea, .legendary, 400...600, 1300, 0.96, .mixed, .shark, .plain, 0x6A727A, 0xF4F4F4, 0x4A5058, .dawnDusk, "SF"),
-        f("oarfish", "Leviathan Oarfish", .deepSea, .legendary, 300...800, 800, 0.95, .mixed, .long, .plain, 0xC8D0DA, 0xEEF2F6, 0xE8453A, .night, "W", rain: false),
+        f("oarfish", "Giant Oarfish", .deepSea, .legendary, 300...800, 800, 0.95, .mixed, .long, .plain, 0xC8D0DA, 0xEEF2F6, 0xE8453A, .night, "W", rain: false),
         // Glacier Tarn (alpine)
-        f("alpminnow", "Alpine Minnow", .alpine, .common, 5...12, 8, 0.12, .smooth, .long, .plain, 0x8AA0A8, 0xE0E8EC, 0x4A5A62, .allDay, "PSF"),
+        f("alpminnow", "Eurasian Minnow", .alpine, .common, 5...12, 8, 0.12, .smooth, .long, .plain, 0x8AA0A8, 0xE0E8EC, 0x4A5A62, .allDay, "PSF"),
         f("goldentrout", "Golden Trout", .alpine, .common, 20...40, 18, 0.30, .darter, .normal, .spots, 0xD8B040, 0xF08A3A, 0x6A8A3A, .dawnDusk, "SF"),
         f("laketrout", "Lake Trout", .alpine, .common, 40...80, 16, 0.30, .sinker, .normal, .spots, 0x5A6A6A, 0xD8DCD8, 0xC8C8B0, .allDay, "FW"),
         f("arcticchar", "Arctic Char", .alpine, .uncommon, 30...60, 38, 0.50, .mixed, .normal, .spots, 0x5A6A8A, 0xE85A3A, 0xF0E8D8, .night, "WP"),
         f("kokanee", "Kokanee", .alpine, .uncommon, 25...45, 32, 0.45, .floater, .normal, .plain, 0xC83A3A, 0xE8D0C0, 0x3A6A3A, .dawnDusk, "F"),
         f("burbot", "Burbot", .alpine, .uncommon, 40...80, 30, 0.50, .sinker, .catfish, .spots, 0x6A5A3A, 0xC8B890, 0x3A2A18, .night, "W"),
         f("tigertrout", "Tiger Trout", .alpine, .rare, 40...70, 110, 0.72, .darter, .normal, .stripes, 0xA89A5A, 0xF0E0B0, 0x4A3A1A, .dawnDusk, "PS"),
-        f("snowfang", "Snowfang", .alpine, .legendary, 100...180, 600, 0.93, .darter, .long, .spots, 0xE8F2FA, 0xFFFFFF, 0x5AA8E8, .night, "W"),
+        f("snowfang", "Huchen", .alpine, .legendary, 100...180, 600, 0.93, .darter, .long, .spots, 0x8A6A5A, 0xF0E0D8, 0x5A3A2A, .night, "W"),
         // Crystal Cavern (in the mine)
-        f("cavefish", "Cave Fish", .cavern, .common, 6...14, 12, 0.18, .smooth, .normal, .plain, 0xF0D8D8, 0xFFF0F0, 0xE0B8B8, .allDay, "PSFW"),
-        f("blindeel", "Blind Eel", .cavern, .common, 30...60, 16, 0.30, .mixed, .long, .plain, 0xD8C8D0, 0xF0E8EC, 0x9A8A92, .allDay, "PSFW"),
-        f("stonefish", "Stonefish", .cavern, .common, 15...35, 14, 0.30, .sinker, .round, .spots, 0x7A6A5A, 0xA89A8A, 0x4A3A2A, .allDay, "PSFW"),
-        f("glassperch", "Glass Perch", .cavern, .uncommon, 15...30, 40, 0.50, .darter, .normal, .plain, 0xC8E8F0, 0xE8F8FC, 0x8AC8E0, .allDay, "PSFW"),
-        f("lavaeel", "Lava Eel", .cavern, .uncommon, 40...80, 55, 0.58, .darter, .long, .spots, 0xE84A2A, 0xFFB04A, 0x8A1A0A, .allDay, "PSFW"),
-        f("crystalcarp", "Crystal Carp", .cavern, .rare, 40...80, 120, 0.70, .smooth, .normal, .spots, 0x9A6AE8, 0xD8C8FF, 0x5AE8E8, .allDay, "PSFW"),
-        f("voidsalmon", "Void Salmon", .cavern, .rare, 50...90, 140, 0.76, .floater, .normal, .plain, 0x3A2A5A, 0x6A5A8A, 0xC83AE8, .allDay, "PSFW"),
-        f("gemscale", "Gemscale Leviathan", .cavern, .legendary, 150...300, 900, 0.95, .mixed, .long, .spots, 0x2AC8A0, 0xA8F8E8, 0xE83A8A, .allDay, "PSFW"),
+        f("cavefish", "Blind Cavefish", .cavern, .common, 6...14, 12, 0.18, .smooth, .normal, .plain, 0xF0D8D8, 0xFFF0F0, 0xE0B8B8, .allDay, "PSFW"),
+        f("blindeel", "Blind Cave Eel", .cavern, .common, 30...60, 16, 0.30, .mixed, .long, .plain, 0xD8C8D0, 0xF0E8EC, 0x9A8A92, .allDay, "PSFW"),
+        f("stonefish", "Ozark Cavefish", .cavern, .common, 15...35, 14, 0.30, .sinker, .normal, .spots, 0x7A6A5A, 0xA89A8A, 0x4A3A2A, .allDay, "PSFW"),
+        f("glassperch", "Glassy Perchlet", .cavern, .uncommon, 15...30, 40, 0.50, .darter, .normal, .plain, 0xC8E8F0, 0xE8F8FC, 0x8AC8E0, .allDay, "PSFW"),
+        f("lavaeel", "Fire Eel", .cavern, .uncommon, 40...80, 55, 0.58, .darter, .long, .spots, 0xE84A2A, 0xFFB04A, 0x8A1A0A, .allDay, "PSFW"),
+        f("crystalcarp", "Golden-line Barbel", .cavern, .rare, 40...80, 120, 0.70, .smooth, .normal, .spots, 0x9A6AE8, 0xD8C8FF, 0x5AE8E8, .allDay, "PSFW"),
+        f("voidsalmon", "Toothless Blindcat", .cavern, .rare, 50...90, 140, 0.76, .floater, .catfish, .plain, 0x3A2A5A, 0x6A5A8A, 0xC83AE8, .allDay, "PSFW"),
+        f("gemscale", "Cave Angelfish", .cavern, .legendary, 2...4, 900, 0.95, .mixed, .normal, .spots, 0xF0D8D8, 0xFFF0F0, 0xE0B8C8, .allDay, "PSFW"),
         // Misty Falls (waterfall pool)
-        f("fallsdace", "Falls Dace", .waterfall, .common, 8...16, 9, 0.15, .darter, .long, .plain, 0x9AB0A8, 0xE8F0EC, 0x5A7068, .allDay, "PSF"),
+        f("fallsdace", "Longnose Dace", .waterfall, .common, 8...16, 9, 0.15, .darter, .long, .plain, 0x9AB0A8, 0xE8F0EC, 0x5A7068, .allDay, "PSF"),
         f("spottedbass", "Spotted Bass", .waterfall, .common, 20...45, 15, 0.30, .mixed, .normal, .spots, 0x6A8A4A, 0xE0E8C0, 0x3A4A2A, .dawnDusk, "SFW"),
-        f("misttrout", "Mist Trout", .waterfall, .uncommon, 25...50, 42, 0.50, .darter, .normal, .spots, 0xA8C8D8, 0xF0F8FC, 0x6A98B8, .dawnDusk, "PSF"),
-        f("climbgoby", "Climbing Goby", .waterfall, .uncommon, 8...14, 38, 0.48, .sinker, .round, .spots, 0x8A7A6A, 0xD8C8B0, 0x4A3A2A, .day, "PSW"),
+        f("misttrout", "Redband Trout", .waterfall, .uncommon, 25...50, 42, 0.50, .darter, .normal, .spots, 0xA8C8D8, 0xF0F8FC, 0x6A98B8, .dawnDusk, "PSF"),
+        f("climbgoby", "Nopili Goby", .waterfall, .uncommon, 8...14, 38, 0.48, .sinker, .round, .spots, 0x8A7A6A, 0xD8C8B0, 0x4A3A2A, .day, "PSW"),
         f("rainbowshiner", "Rainbow Shiner", .waterfall, .rare, 10...18, 110, 0.70, .darter, .long, .stripes, 0xE85AA0, 0x8AE8F0, 0xF2D23A, .day, "S"),
-        f("cascadeking", "Cascade King", .waterfall, .legendary, 80...140, 650, 0.93, .floater, .normal, .spots, 0x3AC8E8, 0xF0FCFF, 0xFFD23A, .dawnDusk, "P"),
+        f("cascadeking", "Golden Mahseer", .waterfall, .legendary, 80...140, 650, 0.93, .floater, .normal, .spots, 0xD8A83A, 0xF8E8B0, 0xC87A2A, .dawnDusk, "P"),
         // Ember Springs (hot spring)
-        f("tilapia", "Warm Tilapia", .hotspring, .common, 15...35, 12, 0.20, .smooth, .normal, .plain, 0x8A9AA0, 0xE0E8EC, 0x5A6A70, .allDay, "PSFW"),
-        f("steamguppy", "Steam Guppy", .hotspring, .common, 3...6, 10, 0.15, .darter, .round, .plain, 0xF28A3A, 0xFFE0B0, 0x3AA8E8, .allDay, "PSFW"),
-        f("sulfurcat", "Sulfur Catfish", .hotspring, .uncommon, 30...70, 45, 0.50, .sinker, .catfish, .spots, 0xC8B83A, 0xF2EAB0, 0x6A5A1A, .night, "PSFW"),
-        f("pupfish", "Ember Pupfish", .hotspring, .uncommon, 4...8, 40, 0.50, .darter, .round, .plain, 0x3A6AE8, 0x8AC8FF, 0x1A3AA8, .day, "FW"),
-        f("thermaleel", "Thermal Eel", .hotspring, .rare, 40...90, 120, 0.74, .mixed, .long, .plain, 0xE84A2A, 0xF2A070, 0x8A1A0A, .night, "FW"),
-        f("phoenixkoi", "Phoenix Koi", .hotspring, .legendary, 60...100, 700, 0.94, .floater, .normal, .spots, 0xFF6A2A, 0xFFE08A, 0xFFD23A, .day, "W"),
+        f("tilapia", "Nile Tilapia", .hotspring, .common, 15...35, 12, 0.20, .smooth, .normal, .plain, 0x8A9AA0, 0xE0E8EC, 0x5A6A70, .allDay, "PSFW"),
+        f("steamguppy", "Guppy", .hotspring, .common, 3...6, 10, 0.15, .darter, .round, .plain, 0xF28A3A, 0xFFE0B0, 0x3AA8E8, .allDay, "PSFW"),
+        f("sulfurcat", "Walking Catfish", .hotspring, .uncommon, 30...70, 45, 0.50, .sinker, .catfish, .spots, 0xC8B83A, 0xF2EAB0, 0x6A5A1A, .night, "PSFW"),
+        f("pupfish", "Devils Hole Pupfish", .hotspring, .uncommon, 4...8, 40, 0.50, .darter, .round, .plain, 0x3A6AE8, 0x8AC8FF, 0x1A3AA8, .day, "FW"),
+        f("thermaleel", "Magadi Tilapia", .hotspring, .rare, 40...90, 120, 0.74, .mixed, .normal, .plain, 0xE84A2A, 0xF2A070, 0x8A1A0A, .night, "FW"),
+        f("phoenixkoi", "Asian Arowana", .hotspring, .legendary, 60...100, 700, 0.94, .floater, .long, .spots, 0xE84A2A, 0xFFD08A, 0xC82A1A, .day, "W"),
         // Kelp Forest (deep sea zone)
         f("kelpbass", "Kelp Bass", .kelp, .common, 25...55, 18, 0.30, .mixed, .normal, .spots, 0x6A5A3A, 0xD8C8A0, 0x3A2A1A, .allDay, "PSF"),
         f("garibaldi", "Garibaldi", .kelp, .common, 15...30, 20, 0.28, .smooth, .tall, .plain, 0xFF7A1A, 0xFFB04A, 0xE85A0A, .day, "PSFW"),
-        f("sheephead", "Sheephead", .kelp, .uncommon, 40...90, 50, 0.52, .sinker, .normal, .stripes, 0x2A2A30, 0xE8E8E8, 0xC83A3A, .day, "SF"),
+        f("sheephead", "California Sheephead", .kelp, .uncommon, 40...90, 50, 0.52, .sinker, .normal, .stripes, 0x2A2A30, 0xE8E8E8, 0xC83A3A, .day, "SF"),
         f("lingcod", "Lingcod", .kelp, .uncommon, 60...150, 65, 0.60, .sinker, .long, .spots, 0x6A7A5A, 0xC8D0B0, 0x3A4A2A, .dawnDusk, "FW"),
         f("seabass", "Giant Sea Bass", .kelp, .rare, 150...250, 220, 0.80, .sinker, .normal, .spots, 0x3A3A44, 0x8A8A94, 0x1A1A20, .night, "SF"),
         f("leopardshark", "Leopard Shark", .kelp, .uncommon, 100...180, 70, 0.55, .smooth, .shark, .spots, 0x9A8A6A, 0xE8E0D0, 0x3A2A1A, .night, "PSF"),
         f("mako", "Shortfin Mako", .kelp, .rare, 200...350, 240, 0.85, .darter, .shark, .plain, 0x2A4A8A, 0xE8EEF4, 0x1A2A5A, .day, "SFW"),
-        f("kelpwraith", "Kelp Wraith", .kelp, .legendary, 100...200, 900, 0.95, .mixed, .long, .plain, 0x5AE8A0, 0xD8FFE8, 0x2AA86A, .night, "F"),
+        f("kelpwraith", "Ocean Sunfish", .kelp, .legendary, 180...300, 900, 0.95, .mixed, .tall, .plain, 0x8A9AA8, 0xE8EEF2, 0x5A6A78, .night, "F"),
         // Abyssal Trench (deep sea zone)
         f("lanternfish", "Lanternfish", .trench, .common, 5...15, 20, 0.25, .darter, .normal, .spots, 0x2A2A4A, 0x5A5A8A, 0x8AF2FF, .allDay, "PSFW"),
         f("gulper", "Gulper Eel", .trench, .common, 50...150, 28, 0.35, .mixed, .long, .plain, 0x1A1A2A, 0x3A3A5A, 0x8A3AE8, .allDay, "PSFW"),
@@ -403,16 +403,16 @@ struct FishSpecies {
         f("barreleye", "Barreleye", .trench, .uncommon, 10...20, 70, 0.55, .floater, .normal, .plain, 0x3A4A5A, 0x9AB8C8, 0x5AF2A0, .allDay, "PSFW"),
         f("viperfish", "Viperfish", .trench, .rare, 20...35, 180, 0.80, .darter, .long, .spots, 0x1A2A3A, 0x4A6A7A, 0x5AE8FF, .night, "PSFW"),
         f("goblinshark", "Goblin Shark", .trench, .rare, 250...400, 320, 0.86, .sinker, .shark, .plain, 0xD8A0A8, 0xF2D8DC, 0x9A6A72, .night, "PSFW"),
-        f("abyssking", "The Abyss King", .trench, .legendary, 400...900, 1500, 0.97, .sinker, .angler, .spots, 0x14141E, 0x2A2A3A, 0xE83A3A, .night, "PSFW"),
+        f("abyssking", "Coelacanth", .trench, .legendary, 120...200, 1500, 0.97, .sinker, .normal, .spots, 0x2A3A6A, 0x4A5A8A, 0xF0F0F0, .night, "PSFW"),
         // Coral Atoll on Paradise Isle (rare fish only)
-        f("atollsnapper", "Atoll Snapper", .atoll, .uncommon, 25...50, 60, 0.50, .smooth, .normal, .plain, 0xE86A6A, 0xFFD0C0, 0xC83A3A, .day, "PSFW"),
+        f("atollsnapper", "Two-spot Snapper", .atoll, .uncommon, 25...50, 60, 0.50, .smooth, .normal, .plain, 0xE86A6A, 0xFFD0C0, 0xC83A3A, .day, "PSFW"),
         f("clowntrigger", "Clown Triggerfish", .atoll, .uncommon, 25...45, 80, 0.55, .mixed, .tall, .spots, 0x1A1A2A, 0xF2E85A, 0xFFFFFF, .day, "PSFW"),
         f("napoleon", "Napoleon Wrasse", .atoll, .rare, 100...200, 260, 0.78, .sinker, .tall, .spots, 0x3AA8A0, 0x8AE8D8, 0x2A5A8A, .day, "SF"),
         f("goldtrevally", "Golden Trevally", .atoll, .rare, 60...120, 240, 0.80, .darter, .normal, .stripes, 0xF2D23A, 0xFFF4B0, 0x2A2A2A, .dawnDusk, "PSW"),
         f("moorishidol", "Moorish Idol", .atoll, .rare, 15...25, 200, 0.76, .floater, .tall, .stripes, 0xF2E85A, 0xFFFFFF, 0x1A1A1A, .day, "PSFW"),
         f("whitetip", "Oceanic Whitetip", .atoll, .rare, 200...300, 300, 0.82, .darter, .shark, .plain, 0x6A6A5A, 0xE8E8E0, 0xF4F4F4, .day, "PSFW"),
         f("tigershark", "Tiger Shark", .atoll, .rare, 250...450, 280, 0.84, .sinker, .shark, .stripes, 0x6A7A6A, 0xE8E8E0, 0x3A4A3A, .night, "SF"),
-        f("islandspirit", "Island Spirit", .atoll, .legendary, 80...150, 1200, 0.95, .mixed, .sword, .spots, 0x5AE8FF, 0xFFFFFF, 0xFF5AC8, .night, "PSFW"),
+        f("islandspirit", "Black Marlin", .atoll, .legendary, 250...450, 1200, 0.95, .mixed, .sword, .spots, 0x1A2A4A, 0xE8EEF4, 0x3A5A9A, .night, "PSFW"),
     ]
 
     static let byID: [String: FishSpecies] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
@@ -457,14 +457,18 @@ struct FishSpecies {
         return zip(pool, w).map { ($0, $1 / total) }
     }
 
+    /// Legendaries never make up more than this share of bites (a bit more in storms),
+    /// however few other fish are biting or how lucky your gear is.
+    static let legendaryCap = 0.012, legendaryStormCap = 0.025
+
     private static func weights(_ pool: [FishSpecies], luck: Double, weather: Weather, minutes: Double, day: Int) -> [Double] {
-        pool.map {
+        var ws: [Double] = pool.map {
             var w: Double
             switch $0.rarity {
             case .common: w = 60 * (1 - min(0.6, luck))
             case .uncommon: w = 26 * (1 + luck)
             case .rare: w = 11 * (1 + luck * 3)
-            case .legendary: w = 3 * (1 + luck * 5)
+            case .legendary: w = 1 * (1 + luck * 2)
             }
             switch weather {
             case .storm: if $0.rarity == .legendary { w *= 2 } else if $0.rarity == .rare { w *= 1.5 }
@@ -474,26 +478,20 @@ struct FishSpecies {
             }
             return w * $0.eagerness(minutes: minutes, weather: weather, day: day)
         }
+        let cap = weather == .storm ? legendaryStormCap : legendaryCap
+        let legend = zip(pool, ws).filter { $0.0.rarity == .legendary }.reduce(0.0) { $0 + $1.1 }
+        let others = ws.reduce(0, +) - legend
+        if legend > 0 && legend / (legend + others) > cap {
+            // Shrink the legendaries so together they're exactly `cap` of all bites.
+            let scale = others > 0 ? (cap * others / (1 - cap)) / legend : 0
+            for i in pool.indices where pool[i].rarity == .legendary { ws[i] *= scale }
+        }
+        return ws
     }
 
     static func pick(for h: Habitat, luck: Double, minutes: Double, weather: Weather, day: Int, allowLegendary: Bool = true, saltRod: Bool = false) -> FishSpecies {
         let pool = biting(h, saltRod: saltRod).filter { allowLegendary || $0.rarity != .legendary }
-        let weights: [Double] = pool.map {
-            var w: Double
-            switch $0.rarity {
-            case .common: w = 60 * (1 - min(0.6, luck))
-            case .uncommon: w = 26 * (1 + luck)
-            case .rare: w = 11 * (1 + luck * 3)
-            case .legendary: w = 3 * (1 + luck * 5)
-            }
-            switch weather {
-            case .storm: if $0.rarity == .legendary { w *= 2 } else if $0.rarity == .rare { w *= 1.5 }
-            case .rain: if $0.rarity == .rare { w *= 1.25 }
-            case .fog: if $0.rarity == .rare { w *= 1.3 } else if $0.rarity == .uncommon { w *= 1.2 }
-            default: break
-            }
-            return w * $0.eagerness(minutes: minutes, weather: weather, day: day)
-        }
+        let weights = self.weights(pool, luck: luck, weather: weather, minutes: minutes, day: day)
         let total = weights.reduce(0, +)
         guard total > 0 else { return pool[0] }
         var roll = Double.random(in: 0..<total)
@@ -600,6 +598,12 @@ struct Boat {
 
     var id: String { kind.rawValue }
 
+    /// Kayaks and rowboats are paddled: no gas, no boating license.
+    var motorized: Bool { kind != .kayak && kind != .row }
+    /// Tank size in gallons and how many tiles a full tank lasts.
+    var tank: Double { [BoatKind.skiff: 6, .bass: 20, .pontoon: 25, .trawler: 80, .yacht: 120][kind] ?? 0 }
+    var range: Double { [BoatKind.skiff: 500, .bass: 500, .pontoon: 450, .trawler: 900, .yacht: 1000][kind] ?? 1 }
+
     static let all: [Boat] = [
         Boat(kind: .kayak, name: "Kayak", price: 250, speed: 190, waters: Habitat.fresh, sizeBonus: 0.08, extraChance: 0.1, capacity: 25, big: false,
              watersLabel: "Fresh water", blurb: "Quick and quiet. Sneak up on spooky fish."),
@@ -619,6 +623,38 @@ struct Boat {
     static let byID: [String: Boat] = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
 }
 
+// MARK: - Licenses & gas
+
+enum License: String, CaseIterable, Codable {
+    case fishing, boating, driving
+
+    var name: String { ["Fishing License", "Boating License", "Driver's License"][index] }
+    var price: Int { [150, 400, 300][index] }
+    /// How many days one purchase lasts (a season is 14 days, a year 56).
+    var days: Int { [28, 56, 112][index] }
+    var fine: Int { [150, 300, 250][index] }
+    var needFor: String { ["FISHING", "DRIVING A MOTORBOAT", "DRIVING"][index] }
+    private var index: Int { License.allCases.firstIndex(of: self)! }
+}
+
+enum GarageCost {
+    static let coins = 2500, timber = 40, stone = 20
+}
+
+enum Gas {
+    static let pricePerGallon = 4
+}
+
+/// The game warden patrols the valley and fines anyone caught without the right license.
+enum Warden {
+    /// Chance he stops you each time you cast without a fishing license.
+    static let fishChance = 0.07
+    /// Chance per 10 seconds of driving a car or motorboat without a license.
+    static let vehicleChance = 0.03
+    /// Sometimes he just lets you off with a warning.
+    static let warningChance = 0.25
+}
+
 // MARK: - Vehicles
 
 struct Car {
@@ -629,6 +665,10 @@ struct Car {
     let tow: Int  // 0 can't tow, 1 small trailer, 2 any trailer
     let body: UInt32
     let blurb: String
+
+    /// Tank size in gallons and how many tiles a full tank lasts.
+    var tank: Double { ["car.pickup": 16, "car.jeep": 18, "car.truck": 26, "car.coupe": 14][id] ?? 15 }
+    var range: Double { ["car.pickup": 700, "car.jeep": 650, "car.truck": 600, "car.coupe": 550][id] ?? 600 }
 
     static let all: [Car] = [
         Car(id: "car.pickup", name: "Old Pickup", price: 1200, speed: 430, tow: 1, body: 0x9A5A2A, blurb: "Rusty but trusty. Tows small trailers."),
@@ -986,7 +1026,19 @@ struct SaveData: Codable {
     var fridgeItems: [String: Int] = [:]
     var freezer: [CaughtFish] = []
     var hasFridge = false
-    var hasFreezer = false
+    /// How many freezers are in the kitchen (each holds `freezerSize` fish).
+    var freezers = 0
+    var garageBuilt = false
+    /// Backpack size in slots. Each kind of item uses one slot per stack of `stackSize`; each carried book uses one.
+    var bagSlots = 24
+    /// Fishing books (habitat raw values) carried in the backpack.
+    var bagBooks: [String] = []
+    /// Non-fish things kept in the storage chests (timber, ore, food...).
+    var chestItems: [String: Int] = [:]
+    /// License id -> the first day it is no longer valid. New games get a free 2-week fishing license.
+    var licenses: [String: Int] = [License.fishing.rawValue: 15]
+    /// Vehicle id (car or boat) -> tank level 0...1. Missing means full.
+    var fuel: [String: Double] = [:]
 
     static var persistenceEnabled = true
     /// Active save slot (1...3). Each slot is a separate farm/account.
@@ -1057,8 +1109,53 @@ struct SaveData: Codable {
         fridgeItems = try c.decodeIfPresent([String: Int].self, forKey: .fridgeItems) ?? [:]
         freezer = try c.decodeIfPresent([CaughtFish].self, forKey: .freezer) ?? []
         hasFridge = try c.decodeIfPresent(Bool.self, forKey: .hasFridge) ?? false
-        hasFreezer = try c.decodeIfPresent(Bool.self, forKey: .hasFreezer) ?? false
+        let legacy = try decoder.container(keyedBy: LegacyKeys.self)
+        freezers = try c.decodeIfPresent(Int.self, forKey: .freezers) ?? ((try legacy.decodeIfPresent(Bool.self, forKey: .hasFreezer)) == true ? 1 : 0)
+        licenses = try c.decodeIfPresent([String: Int].self, forKey: .licenses) ?? [License.fishing.rawValue: day + 14]
+        fuel = try c.decodeIfPresent([String: Double].self, forKey: .fuel) ?? [:]
+        garageBuilt = try c.decodeIfPresent(Bool.self, forKey: .garageBuilt) ?? false
+        bagSlots = try c.decodeIfPresent(Int.self, forKey: .bagSlots) ?? 24
+        bagBooks = try c.decodeIfPresent([String].self, forKey: .bagBooks) ?? []
+        chestItems = try c.decodeIfPresent([String: Int].self, forKey: .chestItems) ?? [:]
     }
+
+    // MARK: Licenses & gas
+
+    func hasLicense(_ l: License) -> Bool { (licenses[l.rawValue] ?? 0) > day }
+    /// Days of validity left (0 = expired or never bought).
+    func licenseDaysLeft(_ l: License) -> Int { max(0, (licenses[l.rawValue] ?? 0) - day) }
+
+    /// Buys or renews a license. Renewing early adds the time on top of what's left.
+    mutating func buyLicense(_ l: License) {
+        licenses[l.rawValue] = max(day, licenses[l.rawValue] ?? 0) + l.days
+    }
+
+    func fuelLevel(_ id: String) -> Double { fuel[id] ?? 1 }
+
+    /// Uses gas for driving `tiles` tiles in a vehicle with the given range.
+    mutating func burnFuel(_ id: String, tiles: Double, range: Double) {
+        fuel[id] = max(0, fuelLevel(id) - tiles / range)
+    }
+
+    /// Gallons needed to fill the car and the hitched boat (if it has a motor).
+    var gasNeeded: (car: Double, boat: Double) {
+        let c = activeCar.map { (1 - fuelLevel($0.id)) * $0.tank } ?? 0
+        let b = boat.map { $0.motorized ? (1 - fuelLevel($0.id)) * $0.tank : 0 } ?? 0
+        return (c, b)
+    }
+
+    /// Pays the warden. Returns what was actually paid (you can't pay more than you have).
+    mutating func payFine(_ amount: Int) -> Int {
+        let paid = min(coins, amount)
+        coins -= paid
+        return paid
+    }
+
+    private enum LegacyKeys: String, CodingKey { case hasFreezer }
+
+    var hasFreezer: Bool { freezers > 0 }
+    var freezerCapacity: Int { freezers * Self.freezerSize }
+    static let maxFreezers = 4
 
     static func load() -> SaveData { peek(slot) ?? SaveData() }
 
@@ -1196,6 +1293,11 @@ struct SaveData: Codable {
             news.append("YOUR CHARTER WITH \(ch.client) ENDED (\(ch.caught)/\(ch.target) FISH).")
             charter = nil
         }
+        for l in License.allCases {
+            guard let exp = licenses[l.rawValue] else { continue }
+            if exp == day { news.append("YOUR \(l.name.uppercased()) EXPIRED TODAY. RENEW IT AT THE TOWN HALL!") }
+            else if exp - day == 3 { news.append("YOUR \(l.name.uppercased()) EXPIRES IN 3 DAYS.") }
+        }
         familyMorning()
         requests.removeAll { $0.due < day }
         for v in Villager.all where !requests.contains(where: { $0.npc == v.id }) && Double.random(in: 0...1) < 0.45 {
@@ -1254,7 +1356,33 @@ struct SaveData: Codable {
 
     func count(_ id: String) -> Int { items[id] ?? 0 }
 
-    mutating func add(_ id: String, _ n: Int = 1) { items[id, default: 0] += n }
+    // MARK: Backpack & chest space
+
+    static let stackSize = 99
+    static let bagUpgrades: [(slots: Int, price: Int, name: String)] = [(36, 2000, "Large Backpack"), (48, 10000, "Deluxe Backpack")]
+    /// Items that didn't fit in the bag since the last check (scenes read this to say "bag full").
+    static var overflow = 0
+    static func takeOverflow() -> Int { defer { overflow = 0 }; return overflow }
+
+    static func slots(_ n: Int) -> Int { n <= 0 ? 0 : (n + stackSize - 1) / stackSize }
+    var bagUsed: Int { items.values.reduce(0) { $0 + Self.slots($1) } + bagBooks.count }
+    var bagFree: Int { max(0, bagSlots - bagUsed) }
+
+    /// How many more of `id` fit: the rest of its last stack plus any free slots.
+    private static func room(have: Int, free: Int) -> Int { (have % stackSize == 0 ? 0 : stackSize - have % stackSize) + free * stackSize }
+    func bagRoom(_ id: String) -> Int { Self.room(have: count(id), free: bagFree) }
+
+    var chestUsed: Int { chest.count + chestItems.values.reduce(0) { $0 + Self.slots($1) } }
+    func chestRoom(_ id: String) -> Int { Self.room(have: chestItems[id] ?? 0, free: max(0, chestCapacity - chestUsed)) }
+
+    /// Puts items in the backpack, as many as fit. Returns how many went in.
+    @discardableResult
+    mutating func add(_ id: String, _ n: Int = 1) -> Int {
+        let k = min(n, bagRoom(id))
+        if k > 0 { items[id, default: 0] += k }
+        if k < n { Self.overflow += n - k }
+        return k
+    }
 
     @discardableResult
     mutating func take(_ id: String, _ n: Int = 1) -> Bool {

@@ -303,7 +303,7 @@ final class HouseScene: BaseScene {
                 }
                 game.save.take("flint"); game.save.take("iron")
                 game.save.hasStriker = true
-                game.save.add("tool.striker")
+                game.save.items["tool.striker", default: 0] += 1  // a tool: always fits
             }
             guard game.save.take("timber") else { say("YOU HAVE FLINT & STEEL!\nNOW BRING 1 TIMBER TO START THE FIRE.") ; return }
             game.save.stoveLit = true
@@ -439,7 +439,7 @@ final class StorageScene: BaseScene {
         addChild(t)
         let tip: String
         switch kind {
-        case .chest: tip = "CHESTS HOLD FISH. FISH LOSE ~6% VALUE PER DAY OUTSIDE THE FRIDGE/FREEZER."
+        case .chest: tip = "CHESTS HOLD FISH, TIMBER, ORE, FOOD - ANYTHING. FISH LOSE ~6% VALUE PER DAY OUTSIDE THE FRIDGE/FREEZER."
         case .fridge: tip = "THE FRIDGE KEEPS PRODUCE FROM SPOILING AND SLOWS FISH SPOILAGE TO 1.5% PER DAY."
         case .freezer: tip = "FROZEN FISH NEVER SPOIL. PERFECT FOR WAITING OUT A PRICE DROP."
         }
@@ -468,9 +468,9 @@ final class StorageScene: BaseScene {
         }.sorted { $0.worth > $1.worth }
     }
 
-    private func itemEntries(_ dict: [String: Int], _ s: SaveData) -> [Entry] {
+    private func itemEntries(_ dict: [String: Int], _ s: SaveData, produceOnly: Bool = true) -> [Entry] {
         dict.compactMap { id, n in
-            guard n > 0, let g = Good.byID[id], g.cat == .produce else { return nil }
+            guard n > 0, let g = Good.byID[id], produceOnly ? g.cat == .produce : g.cat != .tool else { return nil }
             return Entry(isFish: false, id: id, name: g.name, count: n, worth: Good.price(id, day: s.day) * n, fresh: nil,
                          icon: GoodArt.icon(id), color: PColor(0x2E8A2A))
         }.sorted { $0.worth > $1.worth }
@@ -478,7 +478,7 @@ final class StorageScene: BaseScene {
 
     private func lists(_ s: SaveData) -> [[Entry]] {
         switch kind {
-        case .chest: return [fishEntries(s.cooler, s), fishEntries(s.chest, s)]
+        case .chest: return [fishEntries(s.cooler, s) + itemEntries(s.items, s, produceOnly: false), fishEntries(s.chest, s) + itemEntries(s.chestItems, s, produceOnly: false)]
         case .fridge: return [fishEntries(s.cooler, s) + itemEntries(s.items, s), fishEntries(s.fridgeFish, s) + itemEntries(s.fridgeItems, s)]
         case .freezer: return [fishEntries(s.cooler, s), fishEntries(s.freezer, s)]
         }
@@ -486,9 +486,9 @@ final class StorageScene: BaseScene {
 
     private func capacityText(_ s: SaveData) -> String {
         switch kind {
-        case .chest: return "CHESTS \(s.chest.count)/\(s.chestCapacity)"
+        case .chest: return "CHESTS \(s.chestUsed)/\(s.chestCapacity)"
         case .fridge: return "FRIDGE \(s.fridgeUsed)/\(SaveData.fridgeSize)"
-        case .freezer: return "FREEZER \(s.freezer.count)/\(SaveData.freezerSize)"
+        case .freezer: return "FREEZER\(s.freezers > 1 ? "S" : "") \(s.freezer.count)/\(s.freezerCapacity)"
         }
     }
 
@@ -496,7 +496,7 @@ final class StorageScene: BaseScene {
         content.removeAllChildren()
         let s = Game.shared.save
         let all = lists(s)
-        let titles = [kind == .fridge ? "COOLER & BACKPACK" : "COOLER \(s.cooler.count)/\(s.coolerCapacity)", capacityText(s)]
+        let titles = [kind == .freezer ? "COOLER \(s.cooler.count)/\(s.coolerCapacity)" : "COOLER & BACKPACK", capacityText(s)]
         for col in 0..<2 {
             let x: CGFloat = col == 0 ? 340 : 940
             let head = panelSprite(520, 56, scale: 2, style: col == column ? .slotLit : .slot)
@@ -536,12 +536,12 @@ final class StorageScene: BaseScene {
         content.addChild(arrow)
     }
 
-    private func room(_ s: SaveData, toStorage: Bool, fish: Bool) -> Int {
-        if !toStorage { return fish ? s.coolerCapacity - s.cooler.count : Int.max }
+    private func room(_ s: SaveData, toStorage: Bool, fish: Bool, id: String) -> Int {
+        if !toStorage { return fish ? s.coolerCapacity - s.cooler.count : s.bagRoom(id) }
         switch kind {
-        case .chest: return s.chestCapacity - s.chest.count
+        case .chest: return fish ? s.chestCapacity - s.chestUsed : s.chestRoom(id)
         case .fridge: return SaveData.fridgeSize - s.fridgeUsed
-        case .freezer: return SaveData.freezerSize - s.freezer.count
+        case .freezer: return s.freezerCapacity - s.freezer.count
         }
     }
 
@@ -553,7 +553,7 @@ final class StorageScene: BaseScene {
         let toStorage = column == 0
         var moved = 0
         for e in entries {
-            var space = room(game.save, toStorage: toStorage, fish: e.isFish)
+            var space = room(game.save, toStorage: toStorage, fish: e.isFish, id: e.id)
             guard space > 0 else { continue }
             if e.isFish {
                 var src: [CaughtFish], dst: [CaughtFish]
@@ -577,19 +577,21 @@ final class StorageScene: BaseScene {
                 }
             } else {
                 let n = min(space, e.count)
+                var store = kind == .chest ? game.save.chestItems : game.save.fridgeItems
                 if toStorage {
                     game.save.take(e.id, n)
-                    game.save.fridgeItems[e.id, default: 0] += n
+                    store[e.id, default: 0] += n
                 } else {
-                    game.save.fridgeItems[e.id] = (game.save.fridgeItems[e.id] ?? 0) - n
-                    if game.save.fridgeItems[e.id] == 0 { game.save.fridgeItems[e.id] = nil }
+                    store[e.id] = (store[e.id] ?? 0) - n
+                    if store[e.id] == 0 { store[e.id] = nil }
                     game.save.add(e.id, n)
                 }
+                if kind == .chest { game.save.chestItems = store } else { game.save.fridgeItems = store }
                 moved += n
             }
         }
         guard moved > 0 else {
-            feedback.text = toStorage ? "\(title) IS FULL!" : "YOUR COOLER IS FULL!"
+            feedback.text = toStorage ? "\(title) IS FULL!" : "YOUR COOLER OR BAG IS FULL!"
             feedback.textColor = PColor(0xC8281A)
             Sound.play("Funk", volume: 0.3)
             return

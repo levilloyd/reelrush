@@ -506,6 +506,54 @@ final class BoatNode: SKNode {
 // MARK: - World props
 
 enum TreeKind: Int { case oak, pine, palm, dead, bush }
+enum DecorKind { case flowerbed, bench, hedge, planter }
+
+extension PropArt {
+    /// Small town decorations (buffer y runs up).
+    static func decor(_ k: DecorKind) -> SKTexture {
+        Tex.get("decor|\(k)") {
+            switch k {
+            case .flowerbed:
+                let b = PixelBuffer(30, 12)
+                b.rect(0, 0, 30, 8, PColor(0x8A5A30)); b.rect(1, 1, 28, 6, PColor(0x5A3A22))
+                let cols = [0xF28AB0, 0xFFE14A, 0xFFFFFF, 0xE84A4A, 0x8AB4FF, 0xF2A04A] as [UInt32]
+                for i in 0..<7 {
+                    let x = 3 + i * 4, y = 5 + (i % 2) * 2
+                    b.rect(x, y - 3, 1, 3, PColor(0x3E7A2A)); b.set(x - 1, y - 2, PColor(0x5FA83E))
+                    let c = PColor(cols[i % cols.count])
+                    b.set(x - 1, y, c); b.set(x + 1, y, c); b.set(x, y - 1, c); b.set(x, y + 1, c); b.set(x, y, PColor(0xFFC83A))
+                }
+                b.outline(PColor(0x2A1408))
+                return b
+            case .bench:
+                let b = PixelBuffer(24, 14)
+                b.rect(2, 0, 2, 6, PColor(0x3A3A44)); b.rect(20, 0, 2, 6, PColor(0x3A3A44))
+                b.rect(0, 5, 24, 3, PColor(0xB07A40)); b.rect(0, 5, 24, 1, PColor(0x7A4A22))
+                b.rect(1, 9, 22, 2, PColor(0xB07A40)); b.rect(1, 12, 22, 2, PColor(0xC89058))
+                b.rect(2, 8, 2, 6, PColor(0x3A3A44)); b.rect(20, 8, 2, 6, PColor(0x3A3A44))
+                b.outline(PColor(0x2A1408))
+                return b
+            case .hedge:
+                let b = PixelBuffer(18, 14)
+                b.ellipse(9, 6, 8.5, 6, PColor(0x3E7A2A))
+                b.ellipse(8, 8, 6.5, 4.5, PColor(0x4C9030))
+                b.ellipse(7, 9, 3.5, 2.5, PColor(0x6AB848))
+                for (x, y) in [(4, 6), (12, 9), (14, 5), (9, 3)] { b.set(x, y, PColor(0x2E5E1E)) }
+                b.set(12, 7, PColor(0xF28AB0)); b.set(5, 9, PColor(0xFFFFFF))
+                b.outline(PColor(0x1E3A14))
+                return b
+            case .planter:
+                let b = PixelBuffer(14, 18)
+                b.rect(2, 0, 10, 9, PColor(0x9A6A3A)); b.rect(2, 3, 10, 1, PColor(0x6A4422)); b.rect(2, 6, 10, 1, PColor(0x6A4422))
+                b.rect(1, 8, 12, 2, PColor(0x6A4422))
+                b.ellipse(7, 12, 6, 4, PColor(0x4C9030))
+                for (x, y, c) in [(4, 13, 0xFFE14A), (8, 15, 0xF28AB0), (10, 11, 0xFFFFFF), (6, 10, 0xE84A4A)] as [(Int, Int, UInt32)] { b.set(x, y, PColor(c)) }
+                b.outline(PColor(0x2A1408))
+                return b
+            }
+        }
+    }
+}
 
 enum PropArt {
     static func tree(_ k: TreeKind, variant: Int) -> SKTexture {
@@ -976,6 +1024,22 @@ enum GoodArt {
 }
 
 extension PropArt {
+    /// An empty building lot with stakes, string and a sign (where the garage can go).
+    static func garageLot() -> SKTexture {
+        Tex.get("bld|garagelot") {
+            let b = PixelBuffer(84, 40)
+            b.rect(4, 2, 76, 22, PColor(0x9A7A4A))
+            for i in 0..<30 { b.set(6 + (i * 37) % 72, 4 + (i * 13) % 18, PColor(0x7A5A3A)) }
+            for (x, y) in [(4, 2), (78, 2), (4, 22), (78, 22)] { b.rect(x, y, 2, 6, PColor(0xE8D8A8)) }
+            b.rect(5, 6, 74, 1, PColor(0xF0F0F0)); b.rect(5, 25, 74, 1, PColor(0xF0F0F0))
+            b.rect(36, 10, 2, 18, PColor(0x6A4A2A))
+            b.rect(24, 24, 26, 12, PColor(0x6A4A2A)); b.rect(25, 25, 24, 10, PColor(0xF2E8C8))
+            b.blit(PixelFont.render("LOT", color: PColor(0x5A3418), shadow: nil, align: .left), 29, 26)
+            b.outline(PColor(0x2A1408))
+            return b
+        }
+    }
+
     static func building(_ k: BuildingKind, variant: Int = 0) -> SKTexture {
         if k == .villa { return villa(variant) }
         switch k {
@@ -1044,6 +1108,45 @@ extension PropArt {
                 b.rect(14, 2, 40, 20, PColor(0x3A4A5A)); for y in stride(from: 4, to: 22, by: 3) { b.rect(14, y, 40, 1, PColor(0x5A6A7A)) }
                 b.rect(18, 22, 32, 6, PColor(0xF2E8C8)); b.blit(PixelFont.render("BOATS", color: PColor(0x2A4A8A), shadow: nil, align: .left), 20, 22)
                 b.outline(PColor(0x2A1408))
+                return b
+            case .townHall:
+                let b = PixelBuffer(84, 62)
+                b.rect(2, 0, 80, 2, PColor(0x000000, 60))
+                b.rect(4, 2, 76, 34, PColor(0xE8E0D0))
+                for x in stride(from: 4, to: 80, by: 6) { b.rect(x, 2, 1, 34, PColor(0xD0C8B8)) }
+                b.rect(2, 2, 80, 3, PColor(0xB8B0A0))
+                for cx in [10, 22, 58, 70] { b.rect(cx, 5, 4, 26, PColor(0xF8F4EC)); b.rect(cx, 5, 1, 26, PColor(0xC8C0B0)) }
+                b.rect(36, 2, 12, 18, PColor(0x5A3418)); b.rect(37, 3, 10, 16, PColor(0x7A4A28)); b.set(45, 11, PColor(0xFFD23A))
+                for row in 0..<12 { let inset = row * 38 / 12; b.rect(2 + inset, 36 + row, 80 - inset * 2, 1, PColor(0x6A7A8A).shade(row % 3 == 2 ? -0.15 : 0)) }
+                b.rect(16, 24, 52, 9, PColor(0x2A3A5A)); b.blit(PixelFont.render("TOWN HALL", color: PColor(0xFFD23A), shadow: nil, align: .left), 18, 25)
+                b.rect(41, 48, 1, 13, PColor(0x5A5A64)); b.rect(42, 55, 9, 6, PColor(0x3A6AE8)); b.rect(42, 57, 9, 2, PColor(0xF0F0F0))
+                b.outline(PColor(0x2A1408))
+                return b
+            case .garage:
+                let b = PixelBuffer(84, 58)
+                b.rect(2, 0, 80, 2, PColor(0x000000, 60))
+                b.rect(4, 2, 76, 28, PColor(0xB8805A))
+                for y in stride(from: 4, to: 30, by: 4) { b.rect(4, y, 76, 1, PColor(0x9A6A48)) }
+                for row in 0..<24 { let inset = row * 12 / 24; b.rect(1 + inset, 30 + row, 82 - inset * 2, 1, row % 3 == 2 ? PColor(0x6A3A2A) : PColor(0x8A4A32)) }
+                b.rect(10, 2, 44, 24, PColor(0xD8D4C8)); for y in stride(from: 5, to: 26, by: 4) { b.rect(10, y, 44, 1, PColor(0xA8A498)) }
+                b.rect(30, 12, 4, 2, PColor(0x5A5E66))
+                b.rect(60, 2, 12, 18, PColor(0x6A3A1A)); b.set(70, 10, PColor(0xFFD23A))
+                b.rect(58, 22, 16, 6, PColor(0x9AD8F2))
+                b.rect(18, 27, 28, 7, PColor(0x2A2A34)); b.blit(PixelFont.render("CARS", color: PColor(0xFFD23A), shadow: nil, align: .left), 21, 27)
+                b.outline(PColor(0x2A1408))
+                return b
+            case .gas:
+                let b = PixelBuffer(68, 46)
+                b.rect(2, 0, 64, 2, PColor(0x000000, 60))
+                for px in [8, 56] { b.rect(px, 2, 4, 30, PColor(0xD8D8E0)) }
+                for (px, c) in [(20, 0xC83A3A), (40, 0x3A8A3A)] as [(Int, UInt32)] {
+                    b.rect(px, 2, 9, 18, PColor(c)); b.rect(px + 2, 12, 5, 5, PColor(0x1A1A20)); b.rect(px + 3, 13, 3, 2, PColor(0x8AF2A8))
+                    b.rect(px + 9, 8, 2, 8, PColor(0x2A2A34))
+                }
+                b.rect(2, 32, 64, 10, PColor(0xE83A3A)); b.rect(2, 32, 64, 2, PColor(0xA82A2A))
+                b.rect(4, 42, 60, 3, PColor(0xF0F0F0))
+                b.blit(PixelFont.render("GAS", color: PColor(0xFFFFFF), shadow: nil, align: .left), 26, 34)
+                b.outline(PColor(0x1A1A20))
                 return b
             case .autos:
                 let b = PixelBuffer(84, 60)
@@ -1324,6 +1427,8 @@ final class CarNode: SKNode {
     private let trailer = SKSpriteNode()
     private let cargo = SKSpriteNode()
     private(set) var dir: Dir = .right
+    /// False while the boat is out in the water: the trailer rolls along empty.
+    var boatLoaded = true { didSet { if boatLoaded != oldValue { setDir(dir, force: true) } } }
 
     init(car: Car) {
         self.car = car
@@ -1356,7 +1461,7 @@ final class CarNode: SKNode {
         }
         if d == .left || d == .right { body.yScale = 1 }
         trailer.isHidden = towing == nil
-        cargo.isHidden = towing == nil
+        cargo.isHidden = towing == nil || !boatLoaded
         if let boat = towing {
             let back: CGFloat = d == .left ? 1 : (d == .right ? -1 : 0)
             let backY: CGFloat = d == .up ? -1 : (d == .down ? 1 : 0)

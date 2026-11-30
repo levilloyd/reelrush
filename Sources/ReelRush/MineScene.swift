@@ -143,7 +143,7 @@ final class MineScene: BaseScene {
 
     private func generate() {
         cells = Array(repeating: .floor, count: cols * rows)
-        var rng = SeededRNG(seed: UInt64(level * 7919 + Int.random(in: 0...999)))
+        var rng = SeededRNG(seed: UInt64(level * 7919 + 4242))  // fixed per level: same layout every visit
         func r() -> Double { Double.random(in: 0..<1, using: &rng) }
         let seed = Int(r() * 1000)
         for y in 0..<rows {
@@ -173,7 +173,10 @@ final class MineScene: BaseScene {
             }
         }
         let ladderIdx = candidates.isEmpty ? -1 : Int(r() * Double(candidates.count))
+        // You've been deeper than this level, so you already found its ladder: leave it uncovered.
+        let ladderKnown = Game.shared.save.mineDeepest > level
         for (i, (x, y)) in candidates.enumerated() {
+            if ladderKnown && i == ladderIdx { cells[idx(x, y)] = .down; continue }
             let roll = r()
             var kind: MineArt.Rock = .stone
             var gem = "quartz"
@@ -300,7 +303,8 @@ final class MineScene: BaseScene {
         case .gem: give(r.gem, 1)
         }
         let text = gained.map { "+\($0.1) \(Good.byID[$0.0]!.name.uppercased())" }.joined(separator: "  ")
-        say(text)
+        let lost = SaveData.takeOverflow()
+        say(lost > 0 ? text + "\nYOUR BAG IS FULL! \(lost) LEFT BEHIND" : text)
         if r.hidesLadder {
             cells[idx(x, y)] = .down
             let l = pixelSprite(MineArt.ladder(down: true), scale: 2)

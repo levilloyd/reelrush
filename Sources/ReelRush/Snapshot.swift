@@ -57,6 +57,67 @@ func runSnapshots(view: SKView, dir: String) {
         f.debugForceReel(rarity: .rare, species: "tigershark"); f.debugForceCatch()
     }))
 
+    steps.append(("40_town_new_buildings", {
+        setTime(11, .sunny)
+        game.save = SaveData(); game.save.coins = 900
+        game.save.carsOwned = ["car.pickup"]; game.save.car = "car.pickup"
+        game.save.trailers = ["trailer.small"]; game.save.boatsOwned = ["skiff"]; game.save.hitched = "skiff"
+        present(game.mapScene)
+        let w = game.mapScene.world
+        game.mapScene.debugWalk(to: w.center(128, 85), facing: .down)
+    }))
+    steps.append(("41_gas_pumps", {
+        game.save.fuel = ["car.pickup": 0.15, "skiff": 0.4]
+        let w = game.mapScene.world
+        let door = w.building(.gas).door
+        game.mapScene.debugDrive(at: CGPoint(x: door.x, y: door.y - 40), facing: .right)
+    }))
+    steps.append(("42_license_shop", { present(ShopScene(kind: .townHall)) }))
+    steps.append(("43_warden", {
+        present(game.mapScene)
+        game.mapScene.showWarden(.driving)
+    }))
+    steps.append(("44_empty_trailer", {
+        (view.scene as? MapScene)?.keyPressed(Key.space)
+        let w = game.mapScene.world
+        guard let sign = w.signs.first(where: { $0.habitat == .lake }) else { return }
+        let stand = w.center(sign.standTile.0, sign.standTile.1), water = w.center(sign.waterTile.0, sign.waterTile.1)
+        game.mapScene.debugDrive(at: stand, facing: .right, mooredBoatAt: water)
+    }))
+
+    steps.append(("45_garage_lot", {
+        present(game.mapScene)
+        let w = game.mapScene.world
+        game.mapScene.placeAt(w.building(.garage).door)
+    }))
+    steps.append(("46_garage_built", {
+        game.save.garageBuilt = true
+        game.save.carsOwned = ["car.pickup", "car.coupe", "car.truck"]
+        present(BoatShedScene(size: Game.sceneSize))
+        present(game.mapScene)
+        let w = game.mapScene.world
+        game.mapScene.parkAtGarage = true
+        game.mapScene.placeAt(w.building(.garage).door)
+    }))
+    steps.append(("47_garage_scene", { game.save.fuel["car.coupe"] = 0.1; present(GarageScene(size: Game.sceneSize)) }))
+    steps.append(("48_freezers", { game.save.coins = 5000; game.save.freezers = 2; present(ShopScene(kind: .homeGoods)) }))
+
+    steps.append(("50_bag_books", {
+        game.save.items = ["timber": 150, "stone": 40, "coal": 12, "copper": 9, "crop.potato": 6]
+        game.save.bagBooks = ["lake", "stream"]
+        print("SCHOOLS:", game.mapScene.debugStockSchools().sorted { $0.key < $1.key })
+        print("BAG:", game.save.bagUsed, "/", game.save.bagSlots, "room timber:", game.save.bagRoom("timber"))
+        present(InventoryScene(returnTo: nil))
+    }))
+    steps.append(("51_book_from_bag", { present(BookScene.carried(open: "stream", returnTo: nil)) }))
+    steps.append(("52_chest_items", { game.save.chestItems = ["iron": 20, "timber": 99]; present(StorageScene(kind: .chest)) }))
+    steps.append(("53_hardware_backpack", { present(ShopScene(kind: .hardware)); (view.scene as? ShopScene)?.keyPressed(Key.two) }))
+    steps.append(("54_town_south", {
+        present(game.mapScene)
+        let w = game.mapScene.world
+        game.mapScene.debugWalk(to: w.center(128, 77), facing: .down)
+    }))
+
     func run(_ i: Int) {
         guard i < steps.count else { NSApp.terminate(nil); return }
         steps[i].1()

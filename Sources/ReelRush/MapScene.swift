@@ -92,6 +92,19 @@ final class MapScene: BaseScene {
     private let dialogText = PixelLabel("", scale: 2, align: .left)
     private let dialogHint = PixelLabel("", scale: 2, color: PColor(0x8AE8FF), align: .left)
     private var talking: NPCNode?
+    // Game warden & gas
+    private var wardenOpen = false
+    private var wardenClock = 0.0      // seconds spent driving/boating without a license since the last check
+    private var wardenCooldown = 0.0   // no second stop right after one
+    private var lowFuelWarned: Set<String> = []
+    private let fuelGauge = SKNode()
+    private let fuelFill = SKSpriteNode(color: .green, size: CGSize(width: 4, height: 16))
+    private let fuelLabel = PixelLabel("", scale: 2, align: .left)
+    private let fuelWidth: CGFloat = 200
+    private var garageSprite: SKSpriteNode?
+    private var garageLabel: PixelLabel?
+    /// Set by the garage screen so the chosen car is waiting at the garage door.
+    var parkAtGarage = false
     private let bigMap = SKNode()
     private var bigMapDot = SKSpriteNode()
     private var mapTexture: SKTexture?
@@ -110,10 +123,18 @@ final class MapScene: BaseScene {
     private var schools: [SKSpriteNode] = []
     private var schoolTimer = 1.0
     private lazy var schoolSpots: [(Int, Int)] = world.schoolCandidates()
+    private lazy var schoolSpotsByWater: [Habitat: [(Int, Int)]] = world.schoolSpotsByHabitat()
+    private func schoolTarget(_ h: Habitat) -> Int {
+        switch h {
+        case .ocean, .deepSea: return 3
+        case .kelp, .trench, .lake, .lagoon, .river: return 2
+        default: return 1
+        }
+    }
 
     // Interaction state
     private enum Action {
-        case none, fish(Habitat), chop(String), farm(String), door(BuildingKind), board, talk(NPCNode)
+        case none, fish(Habitat), chop(String), farm(String), door(BuildingKind), board, talk(NPCNode), gas
     }
     private var action: Action = .none
     private var facingHabitat: Habitat?
@@ -133,8 +154,13 @@ final class MapScene: BaseScene {
         for key in Game.shared.save.plots.keys { refreshPlot(key) }
         closeDialog()
         syncCar()
+        refreshGarage()
         refreshHUD()
         showNews()
+        if let l = Game.shared.pendingWarden {
+            Game.shared.pendingWarden = nil
+            showWarden(l)
+        }
     }
 
     private func showNews() {
@@ -154,13 +180,18 @@ final class MapScene: BaseScene {
             let old = carNode?.position
             carNode?.removeFromParent()
             let n = CarNode(car: car)
-            let shed = world.building(.boatShed).door
-            n.position = old ?? CGPoint(x: shed.x, y: shed.y - 40)
+            n.position = old ?? parkingSpot
             addChild(n)
             carNode = n
         }
+        if parkAtGarage {
+            parkAtGarage = false
+            driving = false
+            carNode?.position = parkingSpot
+        }
         carNode?.setDir(carNode!.dir, force: true)
         carNode?.zPosition = depth(carNode!.position.y)
+        syncTrailer()
     }
 
     // MARK: - Build
@@ -201,20 +232,23 @@ final class MapScene: BaseScene {
             s.position = CGPoint(x: b.door.x, y: b.door.y - (b.kind == .mine ? 0 : 4))
             s.zPosition = depth(s.position.y)
             addChild(s)
-            if [.tackle, .general, .house, .cottageA, .cottageB, .cottageC, .villa, .autos].contains(b.kind) {
+            if b.kind == .garage { garageSprite = s }
+            if [.tackle, .general, .house, .cottageA, .cottageB, .cottageC, .villa, .autos, .townHall, .gas].contains(b.kind) {
                 for dx in [-0.28, 0.28] as [CGFloat] {
                     addGlow(at: CGPoint(x: s.position.x + s.size.width * dx, y: s.position.y + 32), radius: 56, color: PColor(0xF2A050), strength: 0.3)
                 }
             }
             let names: [BuildingKind: String] = [.tackle: "BAIT & TACKLE", .general: "HARDWARE", .cottageA: "BOUTIQUE", .cottageB: "MARKET", .cottageC: "HOME GOODS",
-                                                 .house: "HOME", .mine: "MINE", .shed: "WORKSHOP", .boatShed: "BOAT SHED", .autos: "AUTO SHOP"]
+                                                 .house: "HOME", .mine: "MINE", .shed: "WORKSHOP", .boatShed: "BOAT SHED", .autos: "AUTO SHOP", .townHall: "TOWN HALL", .gas: "GAS STATION", .garage: "GARAGE"]
             if let n = names[b.kind] {
                 let l = PixelLabel(n, scale: 2, color: .gold)
                 l.position = CGPoint(x: s.position.x, y: s.position.y + s.size.height + 14)
                 l.zPosition = 40
                 addChild(l)
+                if b.kind == .garage { garageLabel = l }
             }
         }
+        refreshGarage()
         let board = pixelSprite(PropArt.board(), scale: 2)
         board.anchorPoint = CGPoint(x: 0.5, y: 0)
         board.position = CGPoint(x: world.boardSpot.x, y: world.boardSpot.y + 2)
@@ -224,6 +258,21 @@ final class MapScene: BaseScene {
         bl.position = CGPoint(x: board.position.x, y: board.position.y + 66)
         bl.zPosition = 40
         addChild(bl)
+
+        for t in WorldMap.townTrees {
+            let s = pixelSprite(PropArt.tree(.oak, variant: (t.0 + t.1) % 6), scale: 2)
+            s.anchorPoint = CGPoint(x: 0.5, y: 0)
+            s.position = CGPoint(x: (CGFloat(t.0) + 0.5) * WorldMap.ts, y: CGFloat(t.1) * WorldMap.ts + 2)
+            s.zPosition = depth(s.position.y)
+            addChild(s)
+        }
+        for (k, p) in world.decor {
+            let s = pixelSprite(PropArt.decor(k), scale: 2)
+            s.anchorPoint = CGPoint(x: 0.5, y: 0)
+            s.position = CGPoint(x: p.x, y: p.y - 12)
+            s.zPosition = depth(s.position.y)
+            addChild(s)
+        }
 
         for lp in world.lamps {
             let l = pixelSprite(PropArt.lamp(), scale: 2)
@@ -401,6 +450,22 @@ final class MapScene: BaseScene {
         bigMap.isHidden = true
         hud.addChild(bigMap)
 
+        fuelGauge.position = CGPoint(x: -464, y: 214)
+        fuelGauge.addChild(panelSprite(fuelWidth + 120, 44, scale: 2, style: .dark))
+        let gasWord = PixelLabel("GAS", scale: 2, color: .gold, align: .left)
+        gasWord.position = CGPoint(x: -fuelWidth / 2 - 48, y: 0)
+        fuelGauge.addChild(gasWord)
+        let fuelTrack = SKSpriteNode(color: PColor(0x2A1A0E).ns, size: CGSize(width: fuelWidth, height: 16))
+        fuelTrack.position = CGPoint(x: 0, y: 0)
+        fuelGauge.addChild(fuelTrack)
+        fuelFill.anchorPoint = CGPoint(x: 0, y: 0.5)
+        fuelFill.position = CGPoint(x: -fuelWidth / 2, y: 0)
+        fuelGauge.addChild(fuelFill)
+        fuelLabel.position = CGPoint(x: fuelWidth / 2 + 8, y: 0)
+        fuelGauge.addChild(fuelLabel)
+        fuelGauge.isHidden = true
+        hud.addChild(fuelGauge)
+
         let help = PixelLabel("SPACE: ACT  E: BOAT  C: CAR  Q: SEED  I: BAG  G: GEAR  J: JOURNAL  M: MAP  ESC: MENU", scale: 2, align: .left)
         help.position = CGPoint(x: -628, y: -384)
         hud.addChild(help)
@@ -506,13 +571,15 @@ final class MapScene: BaseScene {
         }
 
         var ix: CGFloat = 0, iy: CGFloat = 0
-        if talking == nil && bigMap.isHidden {
+        if talking == nil && !wardenOpen && bigMap.isHidden {
             if isDown(Key.left, Key.a) { ix -= 1 }
             if isDown(Key.right, Key.d) { ix += 1 }
             if isDown(Key.up, Key.w) { iy += 1 }
             if isDown(Key.down, Key.s) { iy -= 1 }
         }
         if inBoat { updateBoat(dt, ix, iy) } else if driving { updateDriving(dt, ix, iy) } else { updateWalking(dt, ix, iy) }
+        updateFuelGauge()
+        patrol(dt)
 
         updateNPCs(dt)
         updateCamera()
@@ -559,7 +626,9 @@ final class MapScene: BaseScene {
         let t = CGFloat(dt)
         let tile = world.tile(at: node.position)
         let road = tile == .path || tile == .plaza || tile == .bridge || tile == .pier
-        let maxSp = CGFloat(node.car.speed) * (road ? 1 : (node.car.id == "car.jeep" ? 0.9 : 0.55))
+        let empty = Game.shared.save.fuelLevel(node.car.id) <= 0
+        let maxSp = CGFloat(node.car.speed) * (road ? 1 : (node.car.id == "car.jeep" ? 0.9 : 0.55)) * (empty ? 0.2 : 1)
+        let start = node.position
         let len = max(1, sqrt(ix * ix + iy * iy))
         carVel.dx += ix / len * 1400 * t
         carVel.dy += iy / len * 1400 * t
@@ -578,6 +647,131 @@ final class MapScene: BaseScene {
         node.zPosition = depth(node.position.y)
         player.position = node.position
         lantern.position = node.position
+        useFuel(node.car.id, name: node.car.name, from: start, to: node.position, range: node.car.range)
+    }
+
+    /// Burns gas for the distance travelled and warns when the tank runs low or dry.
+    private func useFuel(_ id: String, name: String, from a: CGPoint, to b: CGPoint, range: Double) {
+        let tiles = Double(hypot(b.x - a.x, b.y - a.y) / WorldMap.ts)
+        guard tiles > 0 else { return }
+        let before = Game.shared.save.fuelLevel(id)
+        Game.shared.save.burnFuel(id, tiles: tiles, range: range)
+        let after = Game.shared.save.fuelLevel(id)
+        if before > 0.2 && after <= 0.2 && !lowFuelWarned.contains(id) {
+            lowFuelWarned.insert(id)
+            toast("LOW ON GAS!\n" + (inBoat ? "FILL UP AT THE PIER'S FUEL DOCK (F)" : "FILL UP AT THE GAS STATION IN TOWN"))
+            Sound.play("Funk", volume: 0.3)
+        }
+        if before > 0 && after <= 0 {
+            toast("YOUR \(name.uppercased()) IS OUT OF GAS!\nCRAWLING ALONG ON FUMES...")
+            Sound.play("Funk", volume: 0.4)
+        }
+        if after > 0.2 { lowFuelWarned.remove(id) }
+    }
+
+    private func updateFuelGauge() {
+        let s = Game.shared.save
+        var vehicle: (id: String, name: String)?
+        if inBoat, let b = s.boat, b.motorized { vehicle = (b.id, b.name) }
+        else if driving, let c = carNode?.car { vehicle = (c.id, c.name) }
+        guard let v = vehicle else { fuelGauge.isHidden = true; return }
+        fuelGauge.isHidden = false
+        let f = s.fuelLevel(v.id)
+        fuelFill.size.width = max(f > 0 ? 4 : 0, snap(fuelWidth * CGFloat(f), 4))
+        fuelFill.color = f <= 0.2 ? PColor(0xE84A3A).ns : (f <= 0.5 ? PColor(0xE8C83A).ns : PColor(0x6ADC5A).ns)
+        let text = f <= 0 ? "EMPTY!" : "\(Int((f * 100).rounded()))%"
+        if fuelLabel.text != text { fuelLabel.text = text; fuelLabel.textColor = f <= 0.2 ? PColor(0xFF7A6A) : .white }
+    }
+
+    // MARK: Gas
+
+    private var nearGasPumps: Bool {
+        guard driving, let node = carNode else { return false }
+        let d = world.building(.gas).door
+        return hypot(d.x - node.position.x, d.y - node.position.y) < 110
+    }
+
+    private var nearFuelDock: Bool {
+        guard inBoat, let node = boatNode, Game.shared.save.boat?.motorized == true else { return false }
+        let c = world.tileCoord(node.position)
+        for dy in -2...2 { for dx in -2...2 where world[c.0 + dx, c.1 + dy] == .pier { return true } }
+        return false
+    }
+
+    private func gasCost(_ gallons: Double) -> Int { Int((gallons * Double(Gas.pricePerGallon)).rounded(.up)) }
+
+    /// Fills the given tanks (car and/or hitched boat), as far as your coins stretch.
+    private func fillUp(car: Bool, boat: Bool) {
+        let game = Game.shared
+        let need = game.save.gasNeeded
+        var tanks: [(id: String, gallons: Double, tank: Double)] = []
+        if car, let c = game.save.activeCar, need.car > 0.01 { tanks.append((c.id, need.car, c.tank)) }
+        if boat, let b = game.save.boat, b.motorized, need.boat > 0.01 { tanks.append((b.id, need.boat, b.tank)) }
+        guard !tanks.isEmpty else { toast("YOUR TANK\(tanks.count == 1 ? " IS" : "S ARE") ALREADY FULL!"); return }
+        var budget = Double(game.save.coins) / Double(Gas.pricePerGallon)
+        guard budget >= 0.5 else { toast("YOU CAN'T AFFORD ANY GAS!"); Sound.play("Funk", volume: 0.3); return }
+        var bought = 0.0
+        for t in tanks {
+            let g = min(t.gallons, budget)
+            budget -= g; bought += g
+            game.save.fuel[t.id] = min(1, game.save.fuelLevel(t.id) + g / t.tank)
+            lowFuelWarned.remove(t.id)
+        }
+        let cost = min(game.save.coins, gasCost(bought))
+        game.save.coins -= cost
+        let full = tanks.allSatisfy { game.save.fuelLevel($0.id) >= 0.999 }
+        toast(String(format: "PUMPED %.1f GALLONS FOR \(cost)G", bought) + (full ? "" : "\n(THAT'S ALL YOU COULD AFFORD)"))
+        Sound.play("Bottle", volume: 0.4)
+        refreshHUD()
+    }
+
+    // MARK: Game warden
+
+    /// Every 10 seconds of driving a car or motorboat without the right license, the warden might pull you over.
+    private func patrol(_ dt: Double) {
+        wardenCooldown = max(0, wardenCooldown - dt)
+        let s = Game.shared.save
+        var need: License?
+        if inBoat, s.boat?.motorized == true, hypot(boatVel.dx, boatVel.dy) > 30 { need = .boating }
+        else if driving, hypot(carVel.dx, carVel.dy) > 30 { need = .driving }
+        guard let l = need, !s.hasLicense(l), !wardenOpen, talking == nil, wardenCooldown <= 0 else { return }
+        wardenClock += dt
+        guard wardenClock >= 10 else { return }
+        wardenClock = 0
+        if Double.random(in: 0..<1) < Warden.vehicleChance { showWarden(l) }
+    }
+
+    func showWarden(_ l: License) {
+        let game = Game.shared
+        wardenOpen = true
+        wardenCooldown = 90
+        carVel = .zero
+        boatVel = .zero
+        let expired = game.save.licenses[l.rawValue] != nil
+        let what = ["FISHING", "DRIVING THAT BOAT", "DRIVING"][License.allCases.firstIndex(of: l)!]
+        var line = "HOLD IT RIGHT THERE! YOU'RE \(what) WITHOUT A VALID \(l.name.uppercased())" + (expired ? " - YOURS HAS EXPIRED." : ".")
+        if Double.random(in: 0..<1) < Warden.warningChance {
+            line += " I'LL LET YOU OFF WITH A WARNING THIS TIME. GET ONE AT THE TOWN HALL!"
+            dialogHint.text = "SPACE: THANK YOU, OFFICER"
+            Sound.play("Tink", volume: 0.4)
+        } else {
+            let paid = game.save.payFine(l.fine)
+            line += paid < l.fine ? " THAT'S A \(l.fine)G FINE... YOU ONLY HAVE \(paid)G? I'LL TAKE THAT." : " THAT'S A \(l.fine)G FINE."
+            line += " THE TOWN HALL SELLS LICENSES."
+            dialogHint.text = "SPACE: PAY \(paid)G"
+            Sound.play("Funk", volume: 0.5)
+            game.save.persist()
+        }
+        dialogName.text = "GAME WARDEN"
+        dialogText.text = PixelFont.wrap(line, maxWidth: 500)
+        dialog.isHidden = false
+        setPrompt(nil)
+        refreshHUD()
+    }
+
+    private func closeWarden() {
+        wardenOpen = false
+        dialog.isHidden = true
     }
 
     private func toggleCar() {
@@ -665,6 +859,7 @@ final class MapScene: BaseScene {
         let save = Game.shared.save
         if let problem = save.towProblem { toast(problem); Sound.play("Funk", volume: 0.3); return }
         guard driving else { toast("DRIVE YOUR CAR (C) TO THE WATER TO LAUNCH YOUR BOAT"); return }
+        guard boatNode == nil else { toast("YOUR BOAT IS STILL IN THE WATER!\nDRIVE UP TO IT AND PRESS E TO LOAD IT"); Sound.play("Funk", volume: 0.3); return }
         guard let boat = save.boat, let h = facingHabitat else { return }
         guard boat.waters.contains(h) else {
             toast("YOUR \(boat.name.uppercased()) CAN'T HANDLE THE \(h.displayName.uppercased())!")
@@ -687,6 +882,60 @@ final class MapScene: BaseScene {
         boatNode = makeBoat(boat, at: spot)
         boatNode?.setDir(carNode?.dir ?? playerDir, force: true)
         boatVel = .zero
+        syncTrailer()
+        Sound.play("Bottle", volume: 0.35)
+    }
+
+    /// Where a car waits: in front of the garage once it's built, otherwise by the boat shed.
+    private var parkingSpot: CGPoint {
+        let d = world.building(Game.shared.save.garageBuilt ? .garage : .boatShed).door
+        return CGPoint(x: d.x, y: d.y - 40)
+    }
+
+    private func refreshGarage() {
+        let built = Game.shared.save.garageBuilt
+        guard let s = garageSprite else { return }
+        s.setPixelTexture(built ? PropArt.building(.garage) : PropArt.garageLot(), scale: 2)
+        garageLabel?.text = built ? "GARAGE" : "GARAGE LOT"
+        garageLabel?.position.y = s.position.y + s.size.height + 14
+    }
+
+    private func buildGarage() {
+        let game = Game.shared
+        let c = GarageCost.self
+        guard game.save.coins >= c.coins, game.save.count("timber") >= c.timber, game.save.count("stone") >= c.stone else {
+            toast("A GARAGE NEEDS \(c.coins)G, \(c.timber) TIMBER AND \(c.stone) STONE.\nYOU HAVE \(game.save.coins)G, \(game.save.count("timber")) TIMBER, \(game.save.count("stone")) STONE.")
+            Sound.play("Funk", volume: 0.3)
+            return
+        }
+        game.save.coins -= c.coins
+        _ = game.save.take("timber", c.timber)
+        _ = game.save.take("stone", c.stone)
+        game.save.garageBuilt = true
+        game.save.persist()
+        refreshGarage()
+        toast("YOU BUILT A GARAGE!\nPICK WHICH CAR TO DRIVE INSIDE.")
+        Sound.play("Hero", volume: 0.5)
+        refreshHUD()
+    }
+
+    /// The trailer only carries the boat while the boat isn't out in the water.
+    private func syncTrailer() { carNode?.boatLoaded = boatNode == nil }
+
+    private var nearMooredBoat: Bool {
+        guard driving, moored, !inBoat, let b = boatNode, let c = carNode else { return false }
+        return hypot(b.position.x - c.position.x, b.position.y - c.position.y) < 160
+    }
+
+    /// Winches the moored boat back onto the trailer.
+    private func loadBoat() {
+        guard nearMooredBoat, let b = boatNode else { return }
+        if let problem = Game.shared.save.towProblem { toast(problem); return }
+        b.run(.sequence([.fadeOut(withDuration: 0.25), .removeFromParent()]))
+        boatNode = nil
+        moored = false
+        syncTrailer()
+        toast("BOAT LOADED ON THE TRAILER!")
         Sound.play("Bottle", volume: 0.35)
     }
 
@@ -711,7 +960,9 @@ final class MapScene: BaseScene {
         boatVel.dx *= drag
         boatVel.dy *= drag
         let sp = sqrt(boatVel.dx * boatVel.dx + boatVel.dy * boatVel.dy)
-        let maxSp = CGFloat(boat.speed) * 1.2
+        let empty = boat.motorized && Game.shared.save.fuelLevel(boat.id) <= 0
+        let maxSp = CGFloat(boat.speed) * 1.2 * (empty ? 0.2 : 1)
+        let start = node.position
         if sp > maxSp { boatVel.dx *= maxSp / sp; boatVel.dy *= maxSp / sp }
         let nx = node.position.x + boatVel.dx * t
         if boatFits(CGPoint(x: nx, y: node.position.y), boat) { node.position.x = nx } else { boatVel.dx *= -0.3 }
@@ -723,6 +974,7 @@ final class MapScene: BaseScene {
         }
         node.zPosition = depth(node.position.y - 10)
         lantern.position = node.position
+        if boat.motorized { useFuel(boat.id, name: boat.name, from: start, to: node.position, range: boat.range) }
         wakeTimer -= dt
         if sp > 60 && wakeTimer <= 0 {
             wakeTimer = 0.07
@@ -747,10 +999,16 @@ final class MapScene: BaseScene {
     private func updateSchools(_ dt: Double) {
         schoolTimer -= dt
         guard schoolTimer <= 0 else { return }
-        schoolTimer = Double.random(in: 4...8)
+        schoolTimer = Double.random(in: 2...4)
         schools.removeAll { $0.parent == nil }
-        guard schools.count < 10, let c = schoolSpots.randomElement() else { return }
+        // Every body of water keeps its own schools; big waters get a few more.
+        let counts = Dictionary(grouping: schools, by: { $0.name ?? "" }).mapValues(\.count)
+        let short = schoolSpotsByWater.keys.filter { (counts[$0.rawValue] ?? 0) < schoolTarget($0) }
+        guard let h = short.min(by: { (counts[$0.rawValue] ?? 0) < (counts[$1.rawValue] ?? 0) }),
+              let c = schoolSpotsByWater[h]?.randomElement() else { return }
+        if short.count > 1 { schoolTimer = 0.25 }  // stock every water quickly, then settle down
         let s = SKSpriteNode()
+        s.name = h.rawValue
         s.setPixelTexture(PropArt.school(frame: 0), scale: 2)
         s.position = world.center(c.0, c.1)
         s.zPosition = 3
@@ -932,6 +1190,7 @@ final class MapScene: BaseScene {
                 p.crop = nil; p.dead = false; p.growth = 0
             } else if p.mature {
                 let n = Double.random(in: 0...1) < 0.2 ? 2 : 1
+                guard game.save.bagRoom(c.produceID) >= n else { toast("YOUR BAG IS FULL!\nSTORE THINGS IN A CHEST OR SELL THEM."); Sound.play("Funk", volume: 0.3); return }
                 game.save.add(c.produceID, n)
                 p.crop = nil; p.growth = 0
                 toast("+\(n) \(c.name.uppercased())")
@@ -984,6 +1243,7 @@ final class MapScene: BaseScene {
         case .dead, .bush: gain = 1
         }
         Game.shared.save.add("timber", gain + axe)
+        if SaveData.takeOverflow() > 0 { toast("YOUR BAG IS FULL!\nSOME TIMBER WAS LEFT BEHIND.") }
         Game.shared.save.removedTrees[key] = Game.shared.save.day
         world.setTile(t.x, t.y, .grass)
         treeSprites[key] = nil
@@ -1001,7 +1261,7 @@ final class MapScene: BaseScene {
         facingHabitat = nil
         shoreTarget = nil
         action = .none
-        guard talking == nil else { setPrompt(nil); return }
+        guard talking == nil, !wardenOpen else { setPrompt(nil); return }
 
         if inBoat, let node = boatNode {
             let here = world.tile(at: node.position)
@@ -1023,6 +1283,10 @@ final class MapScene: BaseScene {
                 parts.append("BITES: \(FishSpecies.activityLabel(FishSpecies.activity(h, minutes: save.minutes, weather: save.weather, day: save.day, saltRod: save.hasSaltRod)).0)")
             }
             if shoreTarget != nil { parts.append("E: GO ASHORE") }
+            if nearFuelDock {
+                let g = save.gasNeeded.boat
+                parts.append(g > 0.01 ? "F: FUEL DOCK (\(gasCost(g))G)" : "F: FUEL DOCK (FULL)")
+            }
             if school(near: node.position, within: 90) != nil { parts.append("* FISH SCHOOL! *") }
             setPrompt(parts.isEmpty ? nil : parts.joined(separator: "    "))
             return
@@ -1031,12 +1295,20 @@ final class MapScene: BaseScene {
         if driving, let node = carNode {
             let v = dirVector(node.dir)
             var parts = ["C: GET OUT"]
+            if nearGasPumps {
+                action = .gas
+                let need = save.gasNeeded
+                let g = need.car + need.boat
+                parts.append(g > 0.01 ? "SPACE: FILL UP\(need.boat > 0.01 ? " CAR + BOAT" : "") (\(gasCost(g))G)" : "TANKS FULL")
+            }
+            if nearMooredBoat, let b = save.boat { parts.append("E: LOAD \(b.name.uppercased()) ON TRAILER") }
             for dist in [44.0, 64.0] as [CGFloat] {
                 let p = CGPoint(x: node.position.x + v.dx * dist, y: node.position.y + 10 + v.dy * dist)
                 if let h = world.tile(at: p).habitat {
                     facingHabitat = h
                     facingPoint = p
                     if let problem = save.towProblem { parts.append(problem) }
+                    else if boatNode != nil { if !nearMooredBoat { parts.append("(YOUR BOAT IS STILL IN THE WATER)") } }
                     else if let b = save.boat { parts.append(b.waters.contains(h) ? "E: LAUNCH \(b.name.uppercased())" : "(\(b.name.uppercased()) CAN'T GO ON THE \(h.displayName.uppercased()))") }
                     break
                 }
@@ -1052,9 +1324,10 @@ final class MapScene: BaseScene {
         }
         let doorNames: [BuildingKind: String] = [.tackle: "ENTER BAIT & TACKLE (FISHING)", .general: "ENTER HARDWARE (TOOLS)", .cottageA: "ENTER BOUTIQUE (CLOTHES)",
                                                  .cottageB: "ENTER MARKET (SEEDS & FOOD)", .cottageC: "ENTER HOME GOODS (FURNITURE)",
-                                                 .boatShed: "BOAT SHED (CHOOSE BOAT TO TOW)", .autos: "ENTER AUTO SHOP (CARS & TRAILERS)", .villa: "KNOCK ON THE DOOR", .house: "ENTER HOME", .mine: "ENTER THE MINE", .shed: "USE WORKSHOP (WELDING)"]
+                                                 .boatShed: "BOAT SHED (CHOOSE BOAT TO TOW)", .autos: "ENTER AUTO SHOP (CARS & TRAILERS)", .townHall: "ENTER TOWN HALL (LICENSES)", .gas: "GAS STATION (DRIVE UP TO FILL UP)", .villa: "KNOCK ON THE DOOR", .house: "ENTER HOME", .mine: "ENTER THE MINE", .shed: "USE WORKSHOP (WELDING)"]
         for b in world.buildings {
-            guard let name = doorNames[b.kind], hypot(b.door.x - pp.x, b.door.y - pp.y) < 56 else { continue }
+            let garageName = save.garageBuilt ? "ENTER GARAGE (CHOOSE YOUR CAR)" : "BUILD A GARAGE (\(GarageCost.coins)G · \(GarageCost.timber) TIMBER · \(GarageCost.stone) STONE)"
+            guard let name = b.kind == .garage ? garageName : doorNames[b.kind], hypot(b.door.x - pp.x, b.door.y - pp.y) < 56 else { continue }
             action = .door(b.kind)
             setPrompt("SPACE: \(name)")
             return
@@ -1169,60 +1442,92 @@ final class MapScene: BaseScene {
     private func toggleBigMap() {
         guard bigMap.isHidden, let tex = mapTexture else { bigMap.isHidden = true; return }
         bigMap.removeAllChildren()
-        bigMap.addChild(panelSprite(1240, 780, scale: 4, style: .dark))
-        let mw: CGFloat = 960, mh: CGFloat = 960 * WorldMap.size.height / WorldMap.size.width
+        // Parchment sheet with a wooden-framed map, like a hand-drawn valley map.
+        bigMap.addChild(panelSprite(1240, 780, scale: 4))
+        let title = inkLabel("VALLEY MAP", scale: 4)
+        title.position = CGPoint(x: -100, y: 340)
+        bigMap.addChild(title)
+        let mw: CGFloat = 940, mh: CGFloat = 940 * WorldMap.size.height / WorldMap.size.width
         let k = mw / WorldMap.size.width
+        let mapX: CGFloat = -110, mapY: CGFloat = -18
+        let frame = panelSprite(mw + 28, mh + 28, scale: 2, style: .wood)
+        frame.position = CGPoint(x: mapX, y: mapY)
+        bigMap.addChild(frame)
         let map = SKSpriteNode(texture: tex, size: CGSize(width: mw, height: mh))
-        map.position = CGPoint(x: -100, y: 0)
+        map.position = CGPoint(x: mapX, y: mapY)
         bigMap.addChild(map)
-        func pt(_ p: CGPoint) -> CGPoint { CGPoint(x: -100 - mw / 2 + p.x * k, y: -mh / 2 + p.y * k) }
-        func label(_ text: String, _ p: CGPoint, _ color: PColor, dy: CGFloat = 14, dx: CGFloat = 0) {
-            let dot = SKSpriteNode(color: color.ns, size: CGSize(width: 8, height: 8))
-            dot.position = pt(p)
-            bigMap.addChild(dot)
-            let l = PixelLabel(text, scale: 2, color: color, shadow: PColor(0x000000, 220))
-            l.position = CGPoint(x: dot.position.x + dx, y: dot.position.y + dy)
-            bigMap.addChild(l)
-        }
-        for s in world.signs { label(s.habitat.spotName.uppercased(), world.center(s.waterTile.0, s.waterTile.1), PColor(0x8AE8FF)) }
-        let names: [BuildingKind: String] = [.house: "HOME", .mine: "MINE", .boatShed: "BOAT SHED", .shed: "WORKSHOP"]
-        let offsets: [BuildingKind: (CGFloat, CGFloat)] = [.house: (0, 22), .boatShed: (-52, 0), .shed: (54, 0), .mine: (0, 14)]
-        for b in world.buildings {
-            if let n = names[b.kind] { label(n, b.door, b.kind == .house ? PColor(0x8AFF8A) : .gold, dy: offsets[b.kind]?.1 ?? 14, dx: offsets[b.kind]?.0 ?? 0) }
+        func pt(_ p: CGPoint) -> CGPoint { CGPoint(x: mapX - mw / 2 + p.x * k, y: mapY - mh / 2 + p.y * k) }
+
+        // Labels sit on little dark plates and shuffle around so none overlap.
+        var taken: [CGRect] = []
+        let labels = SKNode()
+        func label(_ text: String, _ p: CGPoint, _ color: PColor, dot: Bool = true) {
+            let at = pt(p)
+            if dot {
+                let d = SKSpriteNode(color: color.ns, size: CGSize(width: 8, height: 8))
+                d.position = at
+                bigMap.addChild(d)
+            }
+            let l = PixelLabel(text, scale: 2, color: color)
+            let w = l.size.width + 14, h: CGFloat = 24
+            let tries: [CGPoint] = [(0, 18), (0, -18), (0, 36), (0, -36), (w / 2 + 8, 0), (-w / 2 - 8, 0), (w / 2 + 8, 22), (-w / 2 - 8, 22), (0, 54), (0, -54)]
+                .map { CGPoint(x: at.x + $0.0, y: at.y + $0.1) }
+            let spot = tries.first { c in !taken.contains { $0.intersects(CGRect(x: c.x - w / 2, y: c.y - h / 2, width: w, height: h)) } } ?? tries[0]
+            taken.append(CGRect(x: spot.x - w / 2, y: spot.y - h / 2, width: w, height: h))
+            let plate = SKSpriteNode(color: PColor(0x1E1A2E, 200).ns, size: CGSize(width: w, height: h))
+            plate.position = spot
+            labels.addChild(plate)
+            l.position = spot
+            labels.addChild(l)
         }
         let r = world.plazaRect
-        let town = PixelLabel("TOWN", scale: 4, color: .gold, shadow: PColor(0x000000, 220))
-        town.position = pt(world.center(r.x + r.w / 2, r.y + r.h + 3))
-        bigMap.addChild(town)
+        label("TOWN", world.center(r.x + r.w / 2, r.y + r.h / 2), .gold, dot: false)
+        for s in world.signs { label(s.habitat.spotName.uppercased(), world.center(s.waterTile.0, s.waterTile.1), PColor(0x8AE8FF)) }
+        var names: [BuildingKind: String] = [.house: "HOME", .mine: "MINE", .boatShed: "BOAT SHED", .shed: "WORKSHOP"]
+        if Game.shared.save.garageBuilt { names[.garage] = "GARAGE" }
+        for b in world.buildings { if let n = names[b.kind] { label(n, b.door, b.kind == .house ? PColor(0x8AFF8A) : .gold) } }
         for (name, p) in world.zones { label(name, p, PColor(0xFF9AE8)) }
-        label("FARM", world.center(world.farmRect.x + world.farmRect.w / 2, world.farmRect.y + world.farmRect.h / 2), PColor(0x8AFF8A))
-        // Store legend on the side
+        label("FARM", world.center(world.farmRect.x + world.farmRect.w / 2, world.farmRect.y + world.farmRect.h / 2), PColor(0x8AFF8A), dot: false)
+
+        // Town stores: numbered pins on the map, names in the legend.
         let stores: [(BuildingKind, String)] = [(.tackle, "BAIT & TACKLE"), (.cottageA, "BOUTIQUE"), (.cottageB, "MARKET"), (.general, "HARDWARE"),
-                                                (.cottageC, "HOME GOODS"), (.autos, "AUTO SHOP")]
-        let legend = PixelLabel("TOWN STORES", scale: 2, color: .gold)
-        legend.position = CGPoint(x: 500, y: 300)
+                                                (.cottageC, "HOME GOODS"), (.autos, "AUTO SHOP"), (.townHall, "TOWN HALL"), (.gas, "GAS STATION")]
+        let legend = SKNode()
+        legend.position = CGPoint(x: 488, y: 120)
         bigMap.addChild(legend)
+        let lp = panelSprite(220, 440, scale: 2, style: .slot)
+        legend.addChild(lp)
+        let lt = inkLabel("TOWN STORES", scale: 2)
+        lt.position = CGPoint(x: 0, y: 196)
+        legend.addChild(lt)
         for (i, (kind, name)) in stores.enumerated() {
             let b = world.building(kind)
-            let dot = SKSpriteNode(color: PColor(0xFFD23A).ns, size: CGSize(width: 6, height: 6))
-            dot.position = pt(b.door)
-            bigMap.addChild(dot)
-            let n = PixelLabel("\(i + 1)", scale: 2, color: .white, shadow: PColor(0x000000, 220))
-            n.position = CGPoint(x: dot.position.x, y: dot.position.y + 10)
-            bigMap.addChild(n)
-            let l = PixelLabel("\(i + 1) \(name)", scale: 2, align: .left)
-            l.position = CGPoint(x: 410, y: 266 - CGFloat(i) * 26)
-            bigMap.addChild(l)
+            let d = SKSpriteNode(color: PColor(0xFFD23A).ns, size: CGSize(width: 6, height: 6))
+            d.position = pt(b.door)
+            bigMap.addChild(d)
+            let l = inkLabel("· \(name)", scale: 2, align: .left)
+            l.position = CGPoint(x: -96, y: 162 - CGFloat(i) * 30)
+            legend.addChild(l)
         }
+        let key = inkLabel("KEY", scale: 2)
+        key.position = CGPoint(x: 0, y: -100)
+        legend.addChild(key)
+        for (i, (c, t)) in [(PColor(0x8AE8FF), "FISHING SPOT"), (PColor(0xFF9AE8), "OFFSHORE"), (PColor(0xFF3B3B), "YOU")].enumerated() {
+            let d = SKSpriteNode(color: c.ns, size: CGSize(width: 10, height: 10))
+            d.position = CGPoint(x: -88, y: -128 - CGFloat(i) * 26)
+            legend.addChild(d)
+            let l = inkLabel(t, scale: 2, align: .left)
+            l.position = CGPoint(x: -72, y: -128 - CGFloat(i) * 26)
+            legend.addChild(l)
+        }
+
         let focus = inBoat ? (boatNode?.position ?? player.position) : (driving ? (carNode?.position ?? player.position) : player.position)
         bigMapDot = SKSpriteNode(color: PColor(0xFF3B3B).ns, size: CGSize(width: 12, height: 12))
         bigMapDot.position = pt(focus)
         bigMapDot.run(.repeatForever(.sequence([.fadeAlpha(to: 0.2, duration: 0.3), .fadeAlpha(to: 1, duration: 0.3)])))
         bigMap.addChild(bigMapDot)
-        let you = PixelLabel("YOU", scale: 2, color: PColor(0xFF6A6A), shadow: PColor(0x000000, 220))
-        you.position = CGPoint(x: bigMapDot.position.x, y: bigMapDot.position.y - 18)
-        bigMap.addChild(you)
-        let help = PixelLabel("M / ESC: CLOSE MAP", scale: 2)
+        bigMap.addChild(labels)
+        let help = inkLabel("M / ESC: CLOSE MAP", scale: 2, color: PColor(0x9A6A3A))
         help.position = CGPoint(x: 500, y: -340)
         bigMap.addChild(help)
         bigMap.isHidden = false
@@ -1371,6 +1676,10 @@ final class MapScene: BaseScene {
             if key == Key.p { propose(n) }
             return
         }
+        if wardenOpen {
+            if key == Key.space || key == Key.ret || key == Key.enter || key == Key.esc { closeWarden() }
+            return
+        }
         switch key {
         case Key.space, Key.ret, Key.enter:
             switch action {
@@ -1390,6 +1699,10 @@ final class MapScene: BaseScene {
                 case .cottageC: Game.shared.showShop(.homeGoods)
                 case .boatShed: Game.shared.presentScene(BoatShedScene(size: Game.sceneSize))
                 case .autos: Game.shared.showShop(.autos)
+                case .townHall: Game.shared.showShop(.townHall)
+                case .garage:
+                    if Game.shared.save.garageBuilt { Game.shared.presentScene(GarageScene(size: Game.sceneSize)) } else { buildGarage() }
+                case .gas: toast("DRIVE YOUR CAR UP TO THE PUMPS TO FILL UP.\nBOATS: USE THE FUEL DOCK AT THE PIER.")
                 case .villa: toast(["NOBODY'S HOME.", "YOU HEAR A RADIO PLAYING INSIDE.", "A CAT MEOWS FROM THE WINDOW.", "SMELLS LIKE FRESH BREAD!"].randomElement()!)
                 case .house: Game.shared.showHouse()
                 case .mine: Game.shared.enterMine()
@@ -1399,6 +1712,7 @@ final class MapScene: BaseScene {
                 default: break
                 }
             case .board: Sound.play("Pop"); Game.shared.showBoard()
+            case .gas: fillUp(car: true, boat: true)
             case .talk(let n): openDialog(n)
             case .none: break
             }
@@ -1411,9 +1725,12 @@ final class MapScene: BaseScene {
                 boatVel = .zero
                 Sound.play("Bottle", volume: 0.35)
             }
+            else if nearMooredBoat { loadBoat() }
             else if facingHabitat != nil { launchBoat() }
         case Key.c:
             if !inBoat { toggleCar() }
+        case Key.f:
+            if nearFuelDock { fillUp(car: false, boat: true) }
         case Key.q:
             let s = Game.shared.save.ownedSeeds
             if s.isEmpty { toast("NO SEEDS - BUY SOME AT THE MARKET") } else { Game.shared.save.seedIdx = (Game.shared.save.seedIdx + 1) % s.count }
@@ -1437,10 +1754,36 @@ final class MapScene: BaseScene {
         inBoat = false
         boatNode?.removeFromParent()
         boatNode = nil
+        moored = false
+        syncTrailer()
+        driving = false
         player.isHidden = false
         player.position = p
         playerDir = d
         updateCamera()
+    }
+
+    /// Snapshot helper: sit in the car at a point (optionally with the boat moored nearby).
+    func debugDrive(at p: CGPoint, facing d: Dir, mooredBoatAt b: CGPoint? = nil) {
+        syncCar()
+        guard let node = carNode else { return }
+        debugWalk(to: p, facing: d)
+        node.position = p
+        node.setDir(d, force: true)
+        driving = true
+        player.isHidden = true
+        if let b, let boat = Game.shared.save.boat {
+            boatNode = makeBoat(boat, at: b)
+            moored = true
+            syncTrailer()
+        }
+        updateCamera()
+    }
+
+    /// Snapshot helper: run the school spawner until every water is stocked; returns schools per water.
+    func debugStockSchools() -> [String: Int] {
+        for _ in 0..<200 { schoolTimer = 0; updateSchools(0) }
+        return Dictionary(grouping: schools.filter { $0.parent != nil }, by: { $0.name ?? "?" }).mapValues(\.count)
     }
 
     /// Snapshot helper: fill the water around the boat with schools.

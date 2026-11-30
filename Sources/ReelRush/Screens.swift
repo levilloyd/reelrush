@@ -336,10 +336,10 @@ final class JournalScene: BaseScene {
 
 // MARK: - Shops
 
-enum ShopKind { case tackle, boutique, market, hardware, homeGoods, autos }
+enum ShopKind { case tackle, boutique, market, hardware, homeGoods, autos, townHall }
 
 final class ShopScene: BaseScene {
-    private enum Tab { case sellFish, rods, boats, lures, bait, clothes, sellProduce, seeds, food, sellGoods, tools, home, decor, cars, trailers, charters }
+    private enum Tab { case sellFish, rods, boats, lures, bait, clothes, sellProduce, seeds, food, sellGoods, tools, home, decor, cars, trailers, charters, licenses }
 
     private struct Card {
         let title: String
@@ -374,6 +374,7 @@ final class ShopScene: BaseScene {
         case .hardware: tabs = [.sellGoods, .tools]
         case .homeGoods: tabs = [.home, .decor]
         case .autos: tabs = [.cars, .trailers]
+        case .townHall: tabs = [.licenses]
         }
         tab = tabs[0]
         super.init(size: Game.sceneSize)
@@ -389,6 +390,7 @@ final class ShopScene: BaseScene {
         case .hardware: return "HARDWARE"
         case .homeGoods: return "HOME GOODS"
         case .autos: return "AUTO SHOP"
+        case .townHall: return "TOWN HALL"
         }
     }
 
@@ -410,6 +412,7 @@ final class ShopScene: BaseScene {
         case .cars: return "CARS"
         case .trailers: return "TRAILERS"
         case .charters: return "CHARTERS"
+        case .licenses: return "LICENSES"
         }
     }
 
@@ -494,9 +497,37 @@ final class ShopScene: BaseScene {
         }
     }
 
+    private func licenseIcon(_ l: License) -> SKTexture {
+        Tex.get("icon.license|\(l.rawValue)") {
+            let b = PixelBuffer(18, 14)
+            let c: UInt32 = [License.fishing: 0x3A8A5A, .boating: 0x3A6AE8, .driving: 0xC8781A][l]!
+            b.rect(1, 1, 16, 12, PColor(0xF2E8C8)); b.rect(1, 1, 16, 3, PColor(c))
+            b.rect(3, 6, 5, 5, PColor(0xC8A080)); b.rect(4, 6, 3, 2, PColor(0x5A3A1A))
+            b.rect(10, 6, 5, 1, PColor(0x8A7A5A)); b.rect(10, 8, 5, 1, PColor(0x8A7A5A)); b.rect(10, 10, 3, 1, PColor(0x8A7A5A))
+            b.outline(PColor(0x2A1408))
+            return b
+        }
+    }
+
     private func cards() -> [Card] {
         let s = Game.shared.save
         switch tab {
+        case .licenses:
+            return License.allCases.map { l in
+                let left = s.licenseDaysLeft(l)
+                let status = left > 0 ? "VALID \(left) DAY\(left == 1 ? "" : "S")" : (s.licenses[l.rawValue] != nil ? "EXPIRED" : "\(l.price)G")
+                let never = s.licenses[l.rawValue] == nil
+                let color = left > 3 ? PColor(0x2E8A2A) : (left > 0 ? PColor(0xC87A1A) : (never && s.coins >= l.price ? PColor(0x9A6010) : PColor(0xC8281A)))
+                return Card(title: l.name, icon: licenseIcon(l), status: status, statusColor: color,
+                            detail: "NEEDED FOR \(l.needFor) · LASTS \(l.days) DAYS · \(l.price)G" + (left > 0 ? " TO RENEW (ADDS \(l.days) DAYS)" : "")
+                                + " · NO LICENSE? THE WARDEN FINES \(l.fine)G") {
+                    let game = Game.shared
+                    guard game.save.coins >= l.price else { return ("NEED \(l.price - game.save.coins)G MORE!", false) }
+                    game.save.coins -= l.price
+                    game.save.buyLicense(l)
+                    return ("\(l.name.uppercased()) GOOD UNTIL \(GameCalendar.label(game.save.licenses[l.rawValue]!)).", true)
+                }
+            }
         case .lures: return GearItem.inSlot(.lure).map { gearCard($0, s) }
         case .bait: return GearItem.inSlot(.bait).map { gearCard($0, s) }
         case .clothes:
@@ -505,6 +536,7 @@ final class ShopScene: BaseScene {
                                detail: "GIVE IT TO SOMEONE WITH \(Romance.proposeHearts)+ HEARTS TO PROPOSE (TALK, THEN P)" + (s.count(Romance.pendant) > 0 ? " · YOU HAVE ONE" : "")) {
                 let game = Game.shared
                 guard game.save.coins >= Romance.pendantPrice else { return ("NEED \(Romance.pendantPrice - game.save.coins)G MORE!", false) }
+                guard game.save.bagRoom(Romance.pendant) >= 1 else { return ("YOUR BAG IS FULL!", false) }
                 game.save.coins -= Romance.pendantPrice
                 game.save.add(Romance.pendant)
                 return ("BOUGHT A PROMISE PENDANT. GOOD LUCK!", true)
@@ -577,7 +609,7 @@ final class ShopScene: BaseScene {
                         game.save.carsOwned.append(c.id)
                     }
                     game.save.car = c.id
-                    return ("THE \(c.name.uppercased()) IS PARKED AT YOUR BOAT SHED!", true)
+                    return ("THE \(c.name.uppercased()) IS PARKED AT YOUR \(game.save.garageBuilt ? "GARAGE" : "BOAT SHED")!", true)
                 }
             }
         case .trailers:
@@ -602,6 +634,7 @@ final class ShopScene: BaseScene {
                             detail: "\(seasons) · \(c.days) DAYS TO GROW · SELLS ~\(c.sell)G" + (inSeason ? "" : " · OUT OF SEASON - IT WILL WITHER!") + (s.count(c.seedID) > 0 ? " · YOU HAVE \(s.count(c.seedID))" : "")) {
                     let game = Game.shared
                     guard game.save.coins >= c.seedPrice * 5 else { return ("NEED \(c.seedPrice * 5 - game.save.coins)G MORE!", false) }
+                    guard game.save.bagRoom(c.seedID) >= 5 else { return ("YOUR BAG IS FULL!", false) }
                     game.save.coins -= c.seedPrice * 5
                     game.save.add(c.seedID, 5)
                     return ("BOUGHT 5 \(c.name.uppercased()) SEEDS! PLANT THEM ON YOUR FARM.", true)
@@ -613,6 +646,7 @@ final class ShopScene: BaseScene {
                      detail: "EAT FOR +\(g.energy) ENERGY (FROM YOUR BACKPACK)" + (s.count(g.id) > 0 ? " · YOU HAVE \(s.count(g.id))" : "")) {
                     let game = Game.shared
                     guard game.save.coins >= g.price else { return ("NEED \(g.price - game.save.coins)G MORE!", false) }
+                    guard game.save.bagRoom(g.id) >= 1 else { return ("YOUR BAG IS FULL!", false) }
                     game.save.coins -= g.price
                     game.save.add(g.id)
                     return ("BOUGHT \(g.name.uppercased())!", true)
@@ -633,6 +667,17 @@ final class ShopScene: BaseScene {
                     game.save.tools[k.rawValue] = next
                     return ("UPGRADED TO A \(Tools.tiers[next].uppercased()) \(k.name.uppercased())!", true)
                 }
+            }
+            if let up = SaveData.bagUpgrades.first(where: { $0.slots > s.bagSlots }) {
+                list.append(Card(title: up.name, icon: Crafting.bagIcon, status: "\(up.price)G",
+                                 statusColor: s.coins >= up.price ? PColor(0x9A6010) : PColor(0xC8281A),
+                                 detail: "BACKPACK UPGRADE: \(s.bagSlots) → \(up.slots) SLOTS · EACH SLOT HOLDS \(SaveData.stackSize) OF ONE THING") {
+                    let game = Game.shared
+                    guard game.save.coins >= up.price else { return ("NEED \(up.price - game.save.coins)G MORE!", false) }
+                    game.save.coins -= up.price
+                    game.save.bagSlots = up.slots
+                    return ("YOUR BACKPACK NOW HAS \(up.slots) SLOTS!", true)
+                })
             }
             let w = Good.byID["tool.welder"]!
             list.append(Card(title: "Welding Machine", icon: GoodArt.icon(w.id), status: s.hasWelder ? "OWNED" : "\(w.price)G",
@@ -673,16 +718,20 @@ final class ShopScene: BaseScene {
                     game.save.hasFridge = true
                     return ("A FRIDGE WAS INSTALLED IN YOUR KITCHEN!", true)
                 },
-                Card(title: "Freezer", icon: PropArt.freezer(), status: s.hasFreezer ? "OWNED" : "\(Appliance.freezerPrice)G",
-                     statusColor: s.hasFreezer ? PColor(0x2E8A2A) : (s.coins >= Appliance.freezerPrice ? PColor(0x9A6010) : PColor(0xC8281A)),
-                     detail: "HOLDS \(SaveData.freezerSize) FISH · FROZEN FISH NEVER LOSE VALUE") {
-                    let game = Game.shared
-                    guard !game.save.hasFreezer else { return ("YOU ALREADY HAVE A FREEZER.", false) }
-                    guard game.save.coins >= Appliance.freezerPrice else { return ("NEED \(Appliance.freezerPrice - game.save.coins)G MORE!", false) }
-                    game.save.coins -= Appliance.freezerPrice
-                    game.save.hasFreezer = true
-                    return ("A FREEZER WAS INSTALLED IN YOUR KITCHEN!", true)
-                },
+                {
+                    let maxed = s.freezers >= SaveData.maxFreezers
+                    return Card(title: s.freezers == 0 ? "Freezer" : "Extra Freezer", icon: PropArt.freezer(),
+                                status: maxed ? "OWNED \(s.freezers)/\(SaveData.maxFreezers)" : "\(Appliance.freezerPrice)G",
+                                statusColor: maxed ? PColor(0x2E8A2A) : (s.coins >= Appliance.freezerPrice ? PColor(0x9A6010) : PColor(0xC8281A)),
+                                detail: "EACH FREEZER HOLDS \(SaveData.freezerSize) FISH · FROZEN FISH NEVER LOSE VALUE · YOU OWN \(s.freezers)/\(SaveData.maxFreezers) (\(s.freezerCapacity) SLOTS)") {
+                        let game = Game.shared
+                        guard game.save.freezers < SaveData.maxFreezers else { return ("YOUR KITCHEN CAN'T FIT ANY MORE FREEZERS.", false) }
+                        guard game.save.coins >= Appliance.freezerPrice else { return ("NEED \(Appliance.freezerPrice - game.save.coins)G MORE!", false) }
+                        game.save.coins -= Appliance.freezerPrice
+                        game.save.freezers += 1
+                        return (game.save.freezers == 1 ? "A FREEZER WAS INSTALLED IN YOUR KITCHEN!" : "FREEZER #\(game.save.freezers) INSTALLED! \(game.save.freezerCapacity) SLOTS NOW.", true)
+                    }
+                }(),
             ]
             let lvl = s.houseLevel
             let expansion: [Card] = lvl >= Romance.houseExpansions.count ? [] : [{

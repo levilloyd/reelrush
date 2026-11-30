@@ -15,7 +15,7 @@ A huge Stardew-style world (280×190 tiles): your **home, farm, boat shed and wo
 
 - **SPACE does the obvious thing** for whatever you're facing: fish, chop, till/plant/water/harvest, enter a door, talk.
 - **Energy:** working costs energy, 1.5× after 8 PM and 2× after midnight. Sleep or eat (backpack **I**) to recover.
-- **Fishing:** 80 species in 10 places.
+- **Fishing:** 118 species in 15 places.
   - Fish bite at realistic times, in their seasons and weather. Bigger fish fight harder. Fish slowly lose freshness unless refrigerated or frozen.
   - **Rods:** all-rounders (Twig → Legendary) plus specialists (Fly, Surf Caster, Deep Sea, Bayou Baitcaster, Ice) that are great in their waters and weaker elsewhere. Switch rods with **G** → ROD.
   - **Sharks:** eight sharks (Blacktip, Lemon, Leopard, Mako, Goblin, Whitetip, Tiger and the legendary Great White) roam the salt waters, but they only bite when a salt-water rod (Surf Caster or Deep Sea Rod) is equipped.
@@ -25,6 +25,11 @@ A huge Stardew-style world (280×190 tiles): your **home, farm, boat shed and wo
   - Buy boats at Bait & Tackle: Kayak, Rowboat, Skiff, Bass Boat, Pontoon, Trawler, Luxury Yacht. They're kept in your **Boat Shed**, where you choose which one to hitch.
   - Buy a car and trailer at the **Auto Shop**. Small boats need any car that tows plus a small trailer; big boats need the Big Truck and the big trailer.
   - Press **C** near your car to drive, drive to the water, and press **E** to launch.
+- **Licenses (Town Hall):** fishing (150G, 28 days), boating (400G, 56 days) and driver's (300G, 112 days). New games get a free 2-week fishing license. Fish, drive or run a motorboat without one and the **game warden** may stop you: usually a fine, sometimes a warning. Kayaks and rowboats need no license.
+- **Gas:** cars and motorboats burn fuel as they move (gauge top-left). Drive up to the **gas station** in town to fill the car and the hitched boat, or press **F** at the pier's fuel dock while boating. An empty tank crawls along on fumes.
+- **Trailers:** a launched boat leaves the trailer empty. Drive back to the moored boat and press **E** to load it.
+- **Garage:** build one next to the boat shed (2500G, 40 timber, 20 stone) and pick which car to drive inside.
+- **Backpack:** 24 slots (each holds 99 of one thing; carried books use one each). Bigger backpacks at Hardware. Take fishing books from the bookshelf with **T** and read them anywhere from the bag. Storage chests hold timber, ore, food and anything else, as well as fish. Home Goods sells up to 4 freezers.
 - **Charters:** with a Pontoon, Trawler or Yacht, take clients out from the CHARTERS tab at Bait & Tackle. They pay per fish plus a big bonus, but keep every fish.
 - **Farming, timber, mining, cooking:** same as before.
   - New: at the **Workshop** you can weld bars onto timber to forge Copper/Iron/Gold axes, pickaxes and hoes.
@@ -39,7 +44,7 @@ A huge Stardew-style world (280×190 tiles): your **home, farm, boat shed and wo
 - **Town stores:** Bait & Tackle · Boutique · Market · Hardware · Home Goods · Auto Shop. Villagers with a **!** pay extra for things they need (also on the Town Board's HELP WANTED tab).
 - **Keys:** arrows/WASD move · SPACE act · E boat · C car · Q seed · I backpack · G gear · J journal · M map · ESC back
 
-## Fishing places (110 species)
+## Fishing places (118 species)
 - **Land spots:** Mossy Pond · Pinecrest Lake · Willow River · Frostpeak Stream · Murky Marsh · Coral Bay · Sunset Lagoon · Glacier Tarn · **Misty Falls** (waterfall pool) and **Ember Springs** (hot spring) in the northern highlands · Crystal Cavern (in the mine).
 - **Deep-sea spots:** Deep Sea Pier (from the end of the pier) · **Kelp Forest** and **Abyssal Trench** far offshore (boat only, needs a Trawler or Yacht).
 - **Paradise Isle:** a tropical island far out to sea.

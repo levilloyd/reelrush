@@ -91,6 +91,12 @@ final class CraftScene: BaseScene {
         case Key.space, Key.ret, Key.enter:
             let r = recipes[selected]
             let game = Game.shared
+            if r.toolUpgrade == nil && game.save.bagRoom(r.output) < 1 {
+                feedback.text = "YOUR BAG IS FULL!"
+                feedback.textColor = PColor(0xC8281A)
+                Sound.play("Funk", volume: 0.3)
+                return
+            }
             guard r.canMake(game.save) else {
                 feedback.text = "MISSING INGREDIENTS!"
                 feedback.textColor = PColor(0xC8281A)
@@ -118,6 +124,19 @@ final class CraftScene: BaseScene {
 
 // MARK: - Backpack
 
+enum Crafting {
+    static var bagIcon: SKTexture {
+        Tex.get("icon.backpack") {
+            let b = PixelBuffer(16, 18)
+            b.rect(2, 1, 12, 13, PColor(0x9A5A2A)); b.rect(3, 2, 10, 4, PColor(0xB87A3A))
+            b.rect(4, 8, 8, 5, PColor(0x7A4422)); b.rect(7, 10, 2, 2, PColor(0xFFD23A))
+            b.rect(5, 14, 6, 3, PColor(0x7A4422)); b.rect(6, 15, 4, 1, PColor(0x9A5A2A))
+            b.outline(PColor(0x2A1408))
+            return b
+        }
+    }
+}
+
 final class InventoryScene: BaseScene {
     private let returnTo: SKScene?
     private var selected = 0
@@ -132,12 +151,26 @@ final class InventoryScene: BaseScene {
 
     required init?(coder: NSCoder) { fatalError() }
 
+    /// Goods by id, then carried books as "book:<habitat>".
     private var ids: [String] {
         let s = Game.shared.save
         let order: [GoodCat] = [.food, .dish, .produce, .timber, .ore, .gem, .bar, .seed, .tool]
         return Good.all.filter { s.count($0.id) > 0 }.sorted {
             (order.firstIndex(of: $0.cat)!, $0.name) < (order.firstIndex(of: $1.cat)!, $1.name)
-        }.map { $0.id }
+        }.map { $0.id } + s.bagBooks.map { "book:" + $0 }
+    }
+
+    static func bookIcon(_ h: String) -> SKTexture {
+        Tex.get("icon.book|\(h)") {
+            let i = Habitat.allCases.firstIndex { $0.rawValue == h } ?? 0
+            let c = [0xC83A3A, 0x3A6AB8, 0x4E8A3A, 0xC8961E, 0x6A3AA8][i % 5] as UInt32
+            let b = PixelBuffer(14, 16)
+            b.rect(1, 1, 12, 14, PColor(c)); b.rect(1, 1, 2, 14, PColor(c).shade(-0.3))
+            b.rect(11, 2, 2, 12, PColor(0xF2E8C8))
+            b.rect(5, 9, 5, 2, PColor(0xFFD23A)); b.rect(6, 6, 3, 1, PColor(0xFFD23A))
+            b.outline(PColor(0x2A1408))
+            return b
+        }
     }
 
     override func sceneDidAppear() {
@@ -153,7 +186,7 @@ final class InventoryScene: BaseScene {
         addChild(content)
         feedback.position = CGPoint(x: 640, y: 92)
         addChild(feedback)
-        let help = inkLabel("ARROWS: CHOOSE   SPACE: EAT (FOOD RESTORES ENERGY)   ESC / I: BACK", scale: 2, color: PColor(0x9A6A3A))
+        let help = inkLabel("ARROWS: CHOOSE   SPACE: EAT FOOD / READ BOOK   ESC / I: BACK", scale: 2, color: PColor(0x9A6A3A))
         help.position = CGPoint(x: 640, y: 44)
         addChild(help)
         rebuild()
@@ -164,7 +197,7 @@ final class InventoryScene: BaseScene {
         let s = Game.shared.save
         let list = ids
         selected = max(0, min(selected, list.count - 1))
-        let stats = inkLabel("ENERGY \(s.energy)/\(Energy.max)   ·   FISH \(s.cooler.count) IN COOLER, \(s.chest.count) IN CHESTS   ·   \(s.coins)G", scale: 2, color: PColor(0x7A5A3A))
+        let stats = inkLabel("BAG \(s.bagUsed)/\(s.bagSlots) SLOTS   ·   ENERGY \(s.energy)/\(Energy.max)   ·   FISH \(s.cooler.count) IN COOLER   ·   \(s.coins)G", scale: 2, color: PColor(0x7A5A3A))
         stats.position = CGPoint(x: 640, y: 700)
         content.addChild(stats)
         if list.isEmpty {
@@ -174,8 +207,21 @@ final class InventoryScene: BaseScene {
             return
         }
         for (i, id) in list.enumerated() {
-            let g = Good.byID[id]!
             let col = i % 8, row = i / 8
+            if id.hasPrefix("book:") {
+                let h = String(id.dropFirst(5))
+                let card = panelSprite(140, 118, scale: 2, style: i == selected ? .slotLit : .slot)
+                card.position = CGPoint(x: 150 + CGFloat(col) * 140, y: 610 - CGFloat(row) * 126)
+                content.addChild(card)
+                let icon = pixelSprite(Self.bookIcon(h), scale: 3)
+                icon.position = CGPoint(x: 0, y: 22)
+                card.addChild(icon)
+                let n = inkLabel(PixelFont.wrap((Habitat(rawValue: h)?.spotName ?? h).uppercased(), maxWidth: 60), scale: 1.5)
+                n.position = CGPoint(x: 0, y: -24)
+                card.addChild(n)
+                continue
+            }
+            let g = Good.byID[id]!
             let card = panelSprite(140, 118, scale: 2, style: i == selected ? .slotLit : .slot)
             card.position = CGPoint(x: 150 + CGFloat(col) * 140, y: 610 - CGFloat(row) * 126)
             content.addChild(card)
@@ -188,6 +234,14 @@ final class InventoryScene: BaseScene {
             let c = inkLabel("×\(s.count(id))", scale: 2, color: PColor(0x2A64C8))
             c.position = CGPoint(x: 0, y: -42)
             card.addChild(c)
+        }
+        if list[selected].hasPrefix("book:") {
+            let h = Habitat(rawValue: String(list[selected].dropFirst(5)))
+            let detail = panelSprite(1100, 60, scale: 2, style: .dark)
+            detail.position = CGPoint(x: 640, y: 150)
+            detail.addChild(PixelLabel("THE ANGLER'S GUIDE TO \((h?.spotName ?? "").uppercased())  ·  SPACE: READ LIVE CATCH CHANCES", scale: 2, color: .gold))
+            content.addChild(detail)
+            return
         }
         let g = Good.byID[list[selected]]!
         var d = g.name.uppercased()
@@ -209,6 +263,10 @@ final class InventoryScene: BaseScene {
         case Key.space, Key.ret, Key.enter:
             guard n > 0 else { return }
             let id = ids[selected]
+            if id.hasPrefix("book:") {
+                Game.shared.presentScene(BookScene.carried(open: String(id.dropFirst(5)), returnTo: self))
+                return
+            }
             let gained = Game.shared.save.eat(id)
             if gained > 0 {
                 feedback.text = "YUM! +\(gained) ENERGY"
