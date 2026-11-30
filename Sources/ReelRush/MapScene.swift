@@ -1273,13 +1273,13 @@ final class MapScene: BaseScene {
         for (_, f) in forageNodes { f.node.removeFromParent() }
         forageNodes = [:]
         var rng = SeededRNG(seed: UInt64(s.day * 7_717 + 3))
-        for _ in 0..<55 {
+        for _ in 0..<22 {   // a handful of finds a day, spread over the whole valley
             let (x, y) = forageTiles[Int.random(in: 0..<forageTiles.count, using: &rng)]
             let roll = Double.random(in: 0..<1, using: &rng)
             let key = "\(x),\(y)"
             guard forageNodes[key] == nil, !Game.shared.save.foraged.contains(key) else { continue }
             let id = Forage.item(season: s.season, onSand: world[x, y] == .sand, island: world.island(x, y), roll: roll)
-            let n = pixelSprite(GoodArt.icon(id), scale: 2)
+            let n = pixelSprite(GoodArt.icon(id), scale: 1.25)
             n.position = world.center(x, y)
             n.zPosition = depth(n.position.y)
             addChild(n)
@@ -1294,7 +1294,7 @@ final class MapScene: BaseScene {
         guard WorldEvent.on(day: s.day - 1) == .meteorShower else { return }
         let key = "meteor.\(s.day)"
         guard forageNodes[key] == nil, !s.foraged.contains(key) else { return }
-        let n = pixelSprite(GoodArt.icon("forage.meteorite"), scale: 2)
+        let n = pixelSprite(GoodArt.icon("forage.meteorite"), scale: 1.25)
         n.position = world.center(world.farmRect.x + world.farmRect.w + 3, world.farmRect.y + 4)
         n.zPosition = depth(n.position.y)
         n.run(.repeatForever(.sequence([.fadeAlpha(to: 0.6, duration: 0.5), .fadeAlpha(to: 1, duration: 0.5)])))
