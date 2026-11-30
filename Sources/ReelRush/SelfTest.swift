@@ -84,6 +84,32 @@ func runSelfTests() -> Int32 {
         expect(r.frames > 22_050 * 8 && r.peak > 0.2 && r.finite, "\(t) renders a clean loop (\(r.frames) frames, peak \(r.peak))")
     }
 
+    // Recipes name real ingredients: fish species, goods or crops
+    for r in Recipe.all where r.toolUpgrade == nil {
+        expect(Good.byID[r.output] != nil, "\(r.name) makes a real good")
+        for (id, n) in r.inputs { expect(n > 0 && (FishSpecies.byID[id] != nil || Good.byID[id] != nil), "\(r.name) ingredient \(id) exists") }
+    }
+
+    // Rare world events: right seasons, real waters, and genuinely rare
+    var eventDays = 0
+    for d in 1...224 {
+        guard let e = WorldEvent.on(day: d) else { continue }
+        eventDays += 1
+        switch e {
+        case .meteorShower: expect(GameCalendar.season(d) == .winter, "meteor showers only in winter (day \(d))")
+        case .redTide: expect([.summer, .fall].contains(GameCalendar.season(d)), "red tides only in summer/fall (day \(d))")
+        case .frenzy(let h): expect(!Habitat.protected.contains(h) && h != .cavern, "frenzy at a public water")
+        case .whale: break
+        }
+    }
+    expect(eventDays > 10 && eventDays < 224 / 3, "world events are rare but happen (\(eventDays) in 4 years)")
+
+    // Smoked fish keep and pay more
+    let fresh = CaughtFish(id: "cod", size: 60, value: 18)
+    var smoked = fresh; smoked.smoked = true
+    expect(smoked.aged(0.5, floor: 0.4).freshness == 1, "smoked fish don't spoil")
+    expect(Market.price(smoked, day: 5, sellBonus: 0) > Market.price(fresh, day: 5, sellBonus: 0), "smoked fish sell for more")
+
     // Backpack
     var s = SaveData()
     s.items = [:]; s.bagBooks = []; s.bagSlots = 3

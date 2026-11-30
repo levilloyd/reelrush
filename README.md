@@ -40,6 +40,12 @@ A huge Stardew-style world (280×190 tiles): your **home, farm, boat shed and wo
 - **Seasons:** the valley changes colour - spring blossom, deep summer green, autumn leaves and winter snow.
 - **Music:** original chiptune tunes for each season, the fair, the cold sea and the warm seas, crossfading as you travel. **N** turns music on or off.
 - **Island secrets:** Keeper Mae at the Gull Rock lighthouse shares where legendary fish are stirring; the old whaler's cabin on Frostholm Isle warms you up (+energy daily) and its captain's journal gives luck in the Frost Sea; dig the X on Turtle Cay once a season for treasure (and say hi to the sea turtles); a message in a bottle washes up on Paradise Isle about once a week.
+- **Cooking:** at the stove in your house (light it once with Flint & Steel and timber). Every recipe calls for a specific fish species - Grilled Trout needs a Rainbow Trout, Fish & Chips an Atlantic Cod, Sushi a Bluefin Tuna and a Chinook Salmon - plus dishes from crab-pot catches and forage (Crab Cakes, Lobster Roll, Crayfish Boil, Wild Berry Pie...).
+- **Smokehouse:** build it beside your house (1500G, 30 timber, 15 stone). Load fish (1 timber each) and collect them the next morning: smoked fish never spoil and sell for 50% more.
+- **Biscuit the dog:** a puppy waits by your mailbox. Adopt her and she follows you around, loves a daily pet, and sometimes digs things up by the house.
+- **Boat upgrades (Bait & Tackle):** Big Fuel Tank (+50% range), Tuned Engine (+20% speed) and Trolling Rod Holders (more strikes) - fitted to every boat.
+- **Rare events:** red tides close Coral Bay, whales off the pier bring luck, winter meteor showers leave a meteorite by your farm, and feeding frenzies fill a water with fish. The newspaper reports them.
+- **Fish schools** are common but come and go - some waters go quiet for a while.
 - **Fish tank:** buy one at Home Goods and look inside to see your rarest catches swimming.
 - **Charters:** with a Pontoon, Trawler or Yacht, take clients out from the CHARTERS tab at Bait & Tackle. They pay per fish plus a big bonus, but keep every fish.
 - **Farming, timber, mining, cooking:** same as before.

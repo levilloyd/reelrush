@@ -27,7 +27,7 @@ final class CraftScene: BaseScene {
         let title = inkLabel(station == .stove ? "STOVE · COOKING" : "WELDING MACHINE", scale: 5)
         title.position = CGPoint(x: 640, y: 746)
         addChild(title)
-        let sub = inkLabel(station == .stove ? "EVERY DISH BURNS TIMBER. FISH COME FROM COOLER, CHESTS, FRIDGE, THEN FREEZER (CHEAPEST FIRST)."
+        let sub = inkLabel(station == .stove ? "EVERY DISH NEEDS ITS OWN FISH SPECIES AND BURNS TIMBER. FISH COME FROM COOLER, CHESTS, FRIDGE, THEN FREEZER."
                                              : "WELD ORE + COAL INTO BARS, OR WELD BARS ONTO TIMBER TO FORGE BETTER TOOLS.", scale: 2, color: PColor(0x9A6A3A))
         sub.position = CGPoint(x: 640, y: 700)
         addChild(sub)
@@ -70,12 +70,13 @@ final class CraftScene: BaseScene {
             row.addChild(val)
             var x: CGFloat = -40
             for (id, n) in r.inputs {
-                let have = id == "fish" ? s.anyFishCount : s.count(id)
-                let iconTex = id == "fish" ? Icons.fish() : GoodArt.icon(id)
+                let species = FishSpecies.byID[id]
+                let have = species != nil ? s.fishCount(id) : s.count(id)
+                let iconTex = species.map { FishPixel.texture($0, length: 14) } ?? GoodArt.icon(id)
                 let ic = pixelSprite(iconTex, scale: 2)
                 ic.position = CGPoint(x: x, y: 0)
                 row.addChild(ic)
-                let label = id == "fish" ? "ANY FISH" : Good.byID[id]!.name.uppercased()
+                let label = (species?.name ?? Good.byID[id]?.name ?? id).uppercased()
                 let t = inkLabel("\(label) \(min(have, n))/\(n)", scale: 2, color: have >= n ? PColor(0x2E8A2A) : PColor(0xC8281A), align: .left)
                 t.position = CGPoint(x: x + 22, y: 0)
                 row.addChild(t)
@@ -103,7 +104,7 @@ final class CraftScene: BaseScene {
                 Sound.play("Funk", volume: 0.3)
                 return
             }
-            for (id, n) in r.inputs { if id == "fish" { game.save.takeFish(nil, n) } else { game.save.take(id, n) } }
+            for (id, n) in r.inputs { if FishSpecies.byID[id] != nil { game.save.takeFish(id, n) } else { game.save.take(id, n) } }
             if let (k, l) = r.toolUpgrade { game.save.tools[k.rawValue] = l } else { game.save.add(r.output) }
             game.save.persist()
             feedback.text = r.toolUpgrade != nil ? "FORGED A \(r.name.uppercased())! IT'S IN YOUR HANDS NOW." : "MADE \(r.name.uppercased())! (YOU HAVE \(game.save.count(r.output)))"

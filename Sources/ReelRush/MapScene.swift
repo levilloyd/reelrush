@@ -135,7 +135,10 @@ final class MapScene: BaseScene {
     private var schoolTimer = 1.0
     private lazy var schoolSpots: [(Int, Int)] = world.schoolCandidates()
     private lazy var schoolSpotsByWater: [Habitat: [(Int, Int)]] = world.schoolSpotsByHabitat()
+    private var quietUntil: [Habitat: Double] = [:]
+    private var lastSchoolCounts: [String: Int] = [:]
     private func schoolTarget(_ h: Habitat) -> Int {
+        if WorldEvent.frenzyWater(day: Game.shared.save.day) == h { return 5 }
         switch h {
         case .ocean, .deepSea: return 3
         case .kelp, .trench, .lake, .lagoon, .river, .northSea, .southSea, .mirrorLake, .midSea: return 2
@@ -145,7 +148,7 @@ final class MapScene: BaseScene {
 
     // Interaction state
     private enum Action {
-        case none, fish(Habitat), chop(String), farm(String), door(BuildingKind), board, talk(NPCNode), gas, mail, pot(String), forage(String), fair(Int), island(IslandSpot)
+        case none, fish(Habitat), chop(String), farm(String), door(BuildingKind), board, talk(NPCNode), gas, mail, pot(String), forage(String), fair(Int), island(IslandSpot), dog
     }
     private var action: Action = .none
     private var facingHabitat: Habitat?
@@ -171,6 +174,9 @@ final class MapScene: BaseScene {
         refreshForage()
         refreshFestival()
         refreshIslandExtras()
+        refreshSmokehouse()
+        refreshEvent()
+        dogMorningDig()
         mailboxSprite?.setPixelTexture(PropArt.mailbox(flagUp: Game.shared.save.paperReadDay < Game.shared.save.day), scale: 2)
         refreshHUD()
         showNews()
@@ -240,6 +246,144 @@ final class MapScene: BaseScene {
     private var potSprites: [String: SKSpriteNode] = [:]
     private var festivalNodes: [SKNode] = []
     private var xMarkSprite: SKSpriteNode?
+    private var smokeSprite: SKSpriteNode?
+    private var smokeLabel: PixelLabel?
+    private let dogNode = SKSpriteNode()
+    private var dogWalk = 0.0
+    private var eventNodes: [SKNode] = []
+    private var eventDay = -1
+
+    // MARK: Smokehouse
+
+    private func refreshSmokehouse() {
+        let built = Game.shared.save.smokehouseBuilt
+        smokeSprite?.setPixelTexture(built ? PropArt.smokehouse() : PropArt.garageLot(), scale: built ? 2 : 1.5)
+        smokeLabel?.text = built ? (Game.shared.save.smokerReady ? "SMOKEHOUSE (READY!)" : "SMOKEHOUSE") : "SMOKEHOUSE LOT"
+        if let s = smokeSprite { smokeLabel?.position.y = s.position.y + s.size.height + 14 }
+    }
+
+    private func buildSmokehouse() {
+        let g = Game.shared
+        guard g.save.coins >= 1500, g.save.count("timber") >= 30, g.save.count("stone") >= 15 else {
+            toast("A SMOKEHOUSE NEEDS 1500G, 30 TIMBER AND 15 STONE.")
+            Sound.play("Funk", volume: 0.3)
+            return
+        }
+        g.save.coins -= 1500
+        _ = g.save.take("timber", 30)
+        _ = g.save.take("stone", 15)
+        g.save.smokehouseBuilt = true
+        g.save.persist()
+        refreshSmokehouse()
+        toast("YOU BUILT A SMOKEHOUSE!\nSMOKED FISH NEVER SPOIL AND SELL FOR 50% MORE.")
+        Sound.play("Hero", volume: 0.5)
+        refreshHUD()
+    }
+
+    // MARK: The dog
+
+    private var dogHomeSpot: CGPoint { CGPoint(x: world.mailboxSpot.x + 44, y: world.mailboxSpot.y - 6) }
+
+    private func setUpDog() {
+        dogNode.anchorPoint = CGPoint(x: 0.5, y: 0)
+        dogNode.setPixelTexture(PropArt.dog(2), scale: 2)
+        dogNode.position = dogHomeSpot
+        addChild(dogNode)
+    }
+
+    /// Before adoption a puppy waits by the mailbox; afterwards Biscuit trots after you on foot.
+    private func updateDog(_ dt: Double) {
+        let s = Game.shared.save
+        dogNode.isHidden = !s.dogAdopted && s.day < 2
+        guard s.dogAdopted else { dogNode.position = dogHomeSpot; dogNode.zPosition = depth(dogNode.position.y); return }
+        if inBoat || driving { dogNode.texture = PropArt.dog(2); return }   // waits on shore / by the car
+        let target = CGPoint(x: player.position.x + (playerDir == .left ? 34 : -34), y: player.position.y - 4)
+        let dx = target.x - dogNode.position.x, dy = target.y - dogNode.position.y
+        let dist = hypot(dx, dy)
+        if dist > 700 { dogNode.position = target; return }
+        if dist > 18 {
+            let step = min(dist, max(150, dist * 2.5) * CGFloat(dt))
+            let next = CGPoint(x: dogNode.position.x + dx / dist * step, y: dogNode.position.y + dy / dist * step)
+            if world.tile(at: next).walkable || dist > 200 { dogNode.position = next }
+            dogWalk += dt * 9
+            dogNode.texture = PropArt.dog(Int(dogWalk) % 2)
+            if abs(dx) > 2 { dogNode.xScale = dx < 0 ? -1 : 1 }
+        } else {
+            dogNode.texture = PropArt.dog(2)
+        }
+        dogNode.zPosition = depth(dogNode.position.y)
+    }
+
+    private func petDog() {
+        let g = Game.shared
+        if !g.save.dogAdopted {
+            g.save.dogAdopted = true
+            g.save.dogPetDay = g.save.day
+            g.save.persist()
+            toast("YOU ADOPTED THE PUPPY!\nYOU NAME HER BISCUIT.")
+            Sound.play("Hero", volume: 0.5)
+            return
+        }
+        guard g.save.dogPetDay != g.save.day else { toast("BISCUIT WAGS HER TAIL."); return }
+        g.save.dogPetDay = g.save.day
+        let before = g.save.energy
+        g.save.energy = min(Energy.max, g.save.energy + 5)
+        toast("YOU PET BISCUIT. SHE LOVES YOU!" + (g.save.energy > before ? "\n+\(g.save.energy - before) ENERGY" : ""))
+        Sound.play("Purr", volume: 0.4)
+        dogNode.run(.sequence([.moveBy(x: 0, y: 10, duration: 0.12), .moveBy(x: 0, y: -10, duration: 0.12)]))
+        refreshHUD()
+    }
+
+    /// Some mornings Biscuit digs something up by the house.
+    private func dogMorningDig() {
+        let g = Game.shared
+        guard g.save.dogAdopted, g.save.dogDigDay != g.save.day else { return }
+        g.save.dogDigDay = g.save.day
+        var rng = SeededRNG(seed: UInt64(g.save.day * 53 + 9))
+        guard Double.random(in: 0..<1, using: &rng) < 0.3 else { return }
+        let id = Forage.item(season: g.save.season, onSand: false, island: nil, roll: Double.random(in: 0..<1, using: &rng))
+        dropItem(id, 1, at: CGPoint(x: dogHomeSpot.x + 30, y: dogHomeSpot.y - 30))
+        g.save.news.append("BISCUIT DUG SOMETHING UP BY THE HOUSE!")
+    }
+
+    // MARK: World events
+
+    /// A whale spouting off the pier, shooting stars on meteor nights, and the meteorite the morning after.
+    private func refreshEvent() {
+        let s = Game.shared.save
+        guard eventDay != s.day else { return }
+        eventDay = s.day
+        eventNodes.forEach { $0.removeFromParent() }
+        eventNodes = []
+        let ev = WorldEvent.on(day: s.day)
+        if ev == .whale, let sign = world.signs.first(where: { $0.habitat == .deepSea }) {
+            let w = SKSpriteNode()
+            w.setPixelTexture(PropArt.whale(0), scale: 2)
+            w.position = world.center(sign.waterTile.0 + 8, sign.waterTile.1 + 2)
+            w.zPosition = 3
+            w.run(.repeatForever(.animate(with: [PropArt.whale(0), PropArt.whale(0), PropArt.whale(1)], timePerFrame: 0.8)))
+            w.run(.repeatForever(.sequence([.moveBy(x: 120, y: 0, duration: 8), .run { w.xScale = -1 }, .moveBy(x: -120, y: 0, duration: 8), .run { w.xScale = 1 }])))
+            addChild(w)
+            eventNodes.append(w)
+        }
+        if ev == .meteorShower, let cam = camera {
+            let sky = SKNode()
+            sky.zPosition = 51
+            cam.addChild(sky)
+            sky.run(.repeatForever(.sequence([.wait(forDuration: 1.2, withRange: 1.6), .run { [weak self, weak sky] in
+                guard let self, let sky else { return }
+                let h = Clock.hour(Game.shared.save.minutes)
+                guard h >= 19 || h < 5 else { return }
+                let star = SKSpriteNode(color: PColor(0xFFF4C8).ns, size: CGSize(width: 26, height: 3))
+                star.zRotation = -.pi / 6
+                star.position = CGPoint(x: CGFloat.random(in: -600...500), y: CGFloat.random(in: 120...380))
+                sky.addChild(star)
+                star.run(.sequence([.group([.moveBy(x: 260, y: -150, duration: 0.6), .fadeOut(withDuration: 0.6)]), .removeFromParent()]))
+                _ = self
+            }])))
+            eventNodes.append(sky)
+        }
+    }
     private var bottleSprite: SKSpriteNode?
 
     /// Island features: Gull Rock's lighthouse, Frostholm's cabin, Turtle Cay's treasure and turtles, Paradise's bottle.
@@ -446,22 +590,26 @@ final class MapScene: BaseScene {
             s.zPosition = depth(s.position.y)
             addChild(s)
             if b.kind == .garage { garageSprite = s }
+            if b.kind == .smokehouse { smokeSprite = s }
             if [.tackle, .general, .house, .cottageA, .cottageB, .cottageC, .villa, .autos, .townHall, .gas].contains(b.kind) {
                 for dx in [-0.28, 0.28] as [CGFloat] {
                     addGlow(at: CGPoint(x: s.position.x + s.size.width * dx, y: s.position.y + 32), radius: 56, color: PColor(0xF2A050), strength: 0.3)
                 }
             }
             let names: [BuildingKind: String] = [.tackle: "BAIT & TACKLE", .general: "HARDWARE", .cottageA: "BOUTIQUE", .cottageB: "MARKET", .cottageC: "HOME GOODS",
-                                                 .house: "HOME", .mine: "MINE", .shed: "WORKSHOP", .boatShed: "BOAT SHED", .autos: "AUTO SHOP", .townHall: "TOWN HALL", .gas: "GAS STATION", .garage: "GARAGE"]
+                                                 .house: "HOME", .mine: "MINE", .shed: "WORKSHOP", .boatShed: "BOAT SHED", .autos: "AUTO SHOP", .townHall: "TOWN HALL", .gas: "GAS STATION", .garage: "GARAGE", .smokehouse: "SMOKEHOUSE"]
             if let n = names[b.kind] {
                 let l = PixelLabel(n, scale: 2, color: .gold)
                 l.position = CGPoint(x: s.position.x, y: s.position.y + s.size.height + 14)
                 l.zPosition = 40
                 addChild(l)
                 if b.kind == .garage { garageLabel = l }
+                if b.kind == .smokehouse { smokeLabel = l }
             }
         }
         refreshGarage()
+        refreshSmokehouse()
+        setUpDog()
         let board = pixelSprite(PropArt.board(), scale: 2)
         board.anchorPoint = CGPoint(x: 0.5, y: 0)
         board.position = CGPoint(x: world.boardSpot.x, y: world.boardSpot.y + 2)
@@ -774,6 +922,10 @@ final class MapScene: BaseScene {
         clock += dt
 
         if Game.shared.save.advance(seconds: dt) {
+            refreshEvent()
+            refreshSmokehouse()
+            dogMorningDig()
+            if let e = WorldEvent.on(day: Game.shared.save.day) { Game.shared.save.news.append(e.headline) }
             refreshFestival()
             refreshPots()
             refreshForage()
@@ -804,6 +956,7 @@ final class MapScene: BaseScene {
         }
         if inBoat { updateBoat(dt, ix, iy) } else if driving { updateDriving(dt, ix, iy) } else { updateWalking(dt, ix, iy) }
         updateFuelGauge()
+        updateDog(dt)
         updateMusic(dt)
         troll(dt)
         patrol(dt)
@@ -973,7 +1126,7 @@ final class MapScene: BaseScene {
         let need = game.save.gasNeeded
         var tanks: [(id: String, gallons: Double, tank: Double)] = []
         if car, let c = game.save.activeCar, need.car > 0.01 { tanks.append((c.id, need.car, c.tank)) }
-        if boat, let b = game.save.boat, b.motorized, need.boat > 0.01 { tanks.append((b.id, need.boat, b.tank)) }
+        if boat, let b = game.save.boat, b.motorized, need.boat > 0.01 { tanks.append((b.id, need.boat, game.save.boatTank(b))) }
         guard !tanks.isEmpty else { toast("YOUR TANK\(tanks.count == 1 ? " IS" : "S ARE") ALREADY FULL!"); return }
         var budget = Double(game.save.coins) / Double(Gas.pricePerGallon)
         guard budget >= 0.5 else { toast("YOU CAN'T AFFORD ANY GAS!"); Sound.play("Funk", volume: 0.3); return }
@@ -1129,6 +1282,21 @@ final class MapScene: BaseScene {
             addChild(n)
             forageNodes[key] = (n, id)
         }
+        placeMeteorite()
+    }
+
+    /// The morning after a meteor shower, a meteorite lies near the farm.
+    private func placeMeteorite() {
+        let s = Game.shared.save
+        guard WorldEvent.on(day: s.day - 1) == .meteorShower else { return }
+        let key = "meteor.\(s.day)"
+        guard forageNodes[key] == nil, !s.foraged.contains(key) else { return }
+        let n = pixelSprite(GoodArt.icon("forage.meteorite"), scale: 2)
+        n.position = world.center(world.farmRect.x + world.farmRect.w + 3, world.farmRect.y + 4)
+        n.zPosition = depth(n.position.y)
+        n.run(.repeatForever(.sequence([.fadeAlpha(to: 0.6, duration: 0.5), .fadeAlpha(to: 1, duration: 0.5)])))
+        addChild(n)
+        forageNodes[key] = (n, "forage.meteorite")
     }
 
     private func pickForage(_ key: String) {
@@ -1168,7 +1336,7 @@ final class MapScene: BaseScene {
     /// Trolling speed zone for the current boat: steady cruising, not idling and not full throttle.
     private func trollSpeed() -> (speed: CGFloat, ok: Bool, label: String) {
         guard let b = Game.shared.save.boat else { return (0, false, "") }
-        let sp = hypot(boatVel.dx, boatVel.dy), maxSp = CGFloat(b.speed) * 1.2
+        let sp = hypot(boatVel.dx, boatVel.dy), maxSp = CGFloat(b.speed * Game.shared.save.boatSpeedFactor) * 1.2
         if sp < maxSp * 0.2 { return (sp, false, "TOO SLOW") }
         if sp > maxSp * 0.7 { return (sp, false, "TOO FAST") }
         return (sp, true, "GOOD SPEED")
@@ -1193,12 +1361,12 @@ final class MapScene: BaseScene {
             if !inBoat { trolling = false }
             return
         }
-        guard let h = world.tile(at: node.position).habitat, trollSpeed().ok, !Habitat.protected.contains(h) || Game.shared.save.rangerRank >= Ranger.protectedRank else { return }
+        guard let h = world.tile(at: node.position).habitat, trollSpeed().ok, !WorldEvent.closed(h, day: Game.shared.save.day), !Habitat.protected.contains(h) || Game.shared.save.rangerRank >= Ranger.protectedRank else { return }
         trollClock += dt
         guard trollClock >= 1 else { return }
         trollClock = 0
         let s = Game.shared.save
-        let chance = (1.0 / 14) * (school(near: node.position, within: 140) != nil ? 2.5 : 1)
+        let chance = (1.0 / 14) * (school(near: node.position, within: 140) != nil ? 2.5 : 1) * (s.boatUpgrades.contains("holders") ? 1.5 : 1)
         guard Double.random(in: 0..<1) < chance else { return }
         if s.coolerFull { toast("COOLER FULL! LINES REELED IN."); trolling = false; return }
         if !s.hasLicense(.fishing) && Double.random(in: 0..<1) < Warden.fishChance * 2 { showWarden(.fishing); return }
@@ -1539,7 +1707,7 @@ final class MapScene: BaseScene {
         boatVel.dy *= drag
         let sp = sqrt(boatVel.dx * boatVel.dx + boatVel.dy * boatVel.dy)
         let empty = boat.motorized && Game.shared.save.fuelLevel(boat.id) <= 0
-        let maxSp = CGFloat(boat.speed) * 1.2 * (empty ? 0.2 : 1)
+        let maxSp = CGFloat(boat.speed * Game.shared.save.boatSpeedFactor) * 1.2 * (empty ? 0.2 : 1)
         let start = node.position
         if sp > maxSp { boatVel.dx *= maxSp / sp; boatVel.dy *= maxSp / sp }
         let nx = node.position.x + boatVel.dx * t
@@ -1552,7 +1720,7 @@ final class MapScene: BaseScene {
         }
         node.zPosition = depth(node.position.y - 10)
         lantern.position = node.position
-        if boat.motorized { useFuel(boat.id, name: boat.name, from: start, to: node.position, range: boat.range) }
+        if boat.motorized { useFuel(boat.id, name: boat.name, from: start, to: node.position, range: Game.shared.save.boatRange(boat)) }
         wakeTimer -= dt
         if sp > 60 && wakeTimer <= 0 {
             wakeTimer = 0.07
@@ -1579,9 +1747,18 @@ final class MapScene: BaseScene {
         guard schoolTimer <= 0 else { return }
         schoolTimer = Double.random(in: 2...4)
         schools.removeAll { $0.parent == nil }
-        // Every body of water keeps its own schools; big waters get a few more.
+        // Schools are common but not guaranteed: when a water's last school swims off,
+        // it stays quiet for a while before new fish gather (feeding frenzies never go quiet).
         let counts = Dictionary(grouping: schools, by: { $0.name ?? "" }).mapValues(\.count)
-        let short = schoolSpotsByWater.keys.filter { (counts[$0.rawValue] ?? 0) < schoolTarget($0) }
+        if quietUntil.isEmpty {
+            for h in schoolSpotsByWater.keys where Double.random(in: 0..<1) < 0.35 { quietUntil[h] = clock + Double.random(in: 10...60) }
+        }
+        let frenzy = WorldEvent.frenzyWater(day: Game.shared.save.day)
+        for h in schoolSpotsByWater.keys where (lastSchoolCounts[h.rawValue] ?? 0) > 0 && (counts[h.rawValue] ?? 0) == 0 && h != frenzy {
+            quietUntil[h] = clock + Double.random(in: 20...90)
+        }
+        lastSchoolCounts = counts
+        let short = schoolSpotsByWater.keys.filter { (counts[$0.rawValue] ?? 0) < schoolTarget($0) && ($0 == frenzy || (quietUntil[$0] ?? 0) <= clock) }
         guard let h = short.min(by: { (counts[$0.rawValue] ?? 0) < (counts[$1.rawValue] ?? 0) }),
               let c = schoolSpotsByWater[h]?.randomElement() else { return }
         if short.count > 1 { schoolTimer = 0.25 }  // stock every water quickly, then settle down
@@ -1922,7 +2099,8 @@ final class MapScene: BaseScene {
                                                  .boatShed: "BOAT SHED (CHOOSE BOAT TO TOW)", .autos: "ENTER AUTO SHOP (CARS & TRAILERS)", .townHall: "ENTER TOWN HALL (LICENSES)", .gas: "GAS STATION (DRIVE UP TO FILL UP)", .villa: "KNOCK ON THE DOOR", .house: "ENTER HOME", .mine: "ENTER THE MINE", .shed: "USE WORKSHOP (WELDING)"]
         for b in world.buildings {
             let garageName = save.garageBuilt ? "ENTER GARAGE (CHOOSE YOUR CAR)" : "BUILD A GARAGE (\(GarageCost.coins)G · \(GarageCost.timber) TIMBER · \(GarageCost.stone) STONE)"
-            guard let name = b.kind == .garage ? garageName : doorNames[b.kind], hypot(b.door.x - pp.x, b.door.y - pp.y) < 56 else { continue }
+            let smokeName = save.smokehouseBuilt ? "USE THE SMOKEHOUSE" + (save.smokerReady ? " (FISH READY!)" : "") : "BUILD A SMOKEHOUSE (1500G · 30 TIMBER · 15 STONE)"
+            guard let name = b.kind == .garage ? garageName : (b.kind == .smokehouse ? smokeName : doorNames[b.kind]), hypot(b.door.x - pp.x, b.door.y - pp.y) < 56 else { continue }
             action = .door(b.kind)
             setPrompt("SPACE: \(name)")
             return
@@ -1933,6 +2111,11 @@ final class MapScene: BaseScene {
             let open = h >= 9 && h < 18
             action = open ? .fair(i) : .none
             setPrompt(open ? "SPACE: \(FairScene.boothTitles[i]) (\(FairScene.boothCosts[i]))  ·  \(save.fairTokens) STAR TOKENS" : "THE \(f.name.uppercased()) OPENS 9 AM - 6 PM")
+            return
+        }
+        if !dogNode.isHidden && hypot(dogNode.position.x - pp.x, dogNode.position.y - pp.y) < 40 {
+            action = .dog
+            setPrompt(save.dogAdopted ? (save.dogPetDay == save.day ? "BISCUIT IS HAPPY" : "SPACE: PET BISCUIT") : "SPACE: ADOPT THE PUPPY")
             return
         }
         for spot in IslandSpot.allCases {
@@ -1996,6 +2179,11 @@ final class MapScene: BaseScene {
 
     /// Mirror Lake is protected: only trusted anglers may fish it.
     private func protectedBlock(_ h: Habitat) -> Bool {
+        if WorldEvent.closed(h, day: Game.shared.save.day) {
+            toast("RED TIDE! \(h.spotName.uppercased()) IS CLOSED TO FISHING TODAY.")
+            Sound.play("Funk", volume: 0.3)
+            return true
+        }
         guard Habitat.protected.contains(h), Game.shared.save.rangerRank < Ranger.protectedRank else { return false }
         toast("\(h.spotName.uppercased()) IS A PROTECTED WATER.\nRANGER RANK \(Ranger.names[Ranger.protectedRank]) NEEDED (SEE THE TOWN HALL).")
         Sound.play("Funk", volume: 0.3)
@@ -2330,6 +2518,8 @@ final class MapScene: BaseScene {
                 case .boatShed: Game.shared.presentScene(BoatShedScene(size: Game.sceneSize))
                 case .autos: Game.shared.showShop(.autos)
                 case .townHall: Game.shared.showShop(.townHall)
+                case .smokehouse:
+                    if Game.shared.save.smokehouseBuilt { Game.shared.presentScene(SmokehouseScene(size: Game.sceneSize)) } else { buildSmokehouse() }
                 case .garage:
                     if Game.shared.save.garageBuilt { Game.shared.presentScene(GarageScene(size: Game.sceneSize)) } else { buildGarage() }
                 case .gas: toast("DRIVE YOUR CAR UP TO THE PUMPS TO FILL UP.\nBOATS: USE THE FUEL DOCK AT THE PIER.")
@@ -2346,6 +2536,7 @@ final class MapScene: BaseScene {
             case .mail: Sound.play("Pop"); Game.shared.presentScene(NewspaperScene(size: Game.sceneSize))
             case .pot(let key): emptyPot(key)
             case .island(let spot): useIsland(spot)
+            case .dog: petDog()
             case .fair(let i): Sound.play("Pop", volume: 0.3); Game.shared.presentScene(FairScene.booth(i))
             case .forage(let key): pickForage(key)
             case .talk(let n): openDialog(n)
@@ -2432,6 +2623,7 @@ final class MapScene: BaseScene {
 
     /// Snapshot helper: run the school spawner until every water is stocked; returns schools per water.
     func debugStockSchools() -> [String: Int] {
+        quietUntil = [Habitat.lake: .infinity]   // keep the snapshot deterministic: fill everything but one water
         for _ in 0..<200 { schoolTimer = 0; updateSchools(0) }
         return Dictionary(grouping: schools.filter { $0.parent != nil }, by: { $0.name ?? "?" }).mapValues(\.count)
     }

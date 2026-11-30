@@ -85,12 +85,26 @@ struct Good {
             Good(id: "ironbar", name: "Iron Bar", cat: .bar, price: 120, c1: 0xC8C8D0, c2: 0x7A7A84, energy: 0),
             Good(id: "steelbar", name: "Steel Bar", cat: .bar, price: 220, c1: 0x8AA0C8, c2: 0x4A5A7A, energy: 0),
             Good(id: "goldbar", name: "Gold Bar", cat: .bar, price: 260, c1: 0xFFD23A, c2: 0xC8961E, energy: 0),
-            Good(id: "dish.grilled", name: "Grilled Fish", cat: .dish, price: 75, c1: 0xC88A4A, c2: 0xF2E8D0, energy: 40),
+            Good(id: "dish.grilled", name: "Grilled Trout", cat: .dish, price: 75, c1: 0xC88A4A, c2: 0xF2E8D0, energy: 40),
             Good(id: "dish.chips", name: "Fish & Chips", cat: .dish, price: 190, c1: 0xE8B85A, c2: 0xF2E8D0, energy: 60),
             Good(id: "dish.tacos", name: "Fish Tacos", cat: .dish, price: 260, c1: 0xF2D23A, c2: 0xE84A3A, energy: 70),
             Good(id: "dish.chowder", name: "Seafood Chowder", cat: .dish, price: 280, c1: 0xF2ECD8, c2: 0xF28A2A, energy: 80),
             Good(id: "dish.pie", name: "Pumpkin Fish Pie", cat: .dish, price: 420, c1: 0xF2822A, c2: 0xC8904A, energy: 100),
             Good(id: "dish.sushi", name: "Sushi Platter", cat: .dish, price: 220, c1: 0xF0F0F0, c2: 0xE85A4A, energy: 55),
+            Good(id: "dish.crabcakes", name: "Crab Cakes", cat: .dish, price: 220, c1: 0xD8A05A, c2: 0xE8823A, energy: 55),
+            Good(id: "dish.lobsterroll", name: "Lobster Roll", cat: .dish, price: 420, c1: 0xE8C08A, c2: 0xC83A2A, energy: 70),
+            Good(id: "dish.shrimp", name: "Shrimp Skewers", cat: .dish, price: 150, c1: 0xF2A0A0, c2: 0x8A5A30, energy: 40),
+            Good(id: "dish.boil", name: "Crayfish Boil", cat: .dish, price: 300, c1: 0xC8442A, c2: 0xF2D23A, energy: 80),
+            Good(id: "dish.mussels", name: "Garlic Mussels", cat: .dish, price: 180, c1: 0x2A2A4A, c2: 0xF2F0E8, energy: 45),
+            Good(id: "dish.snowcrab", name: "Snow Crab Feast", cat: .dish, price: 380, c1: 0xE87A4A, c2: 0xF2E0C8, energy: 60),
+            Good(id: "dish.curry", name: "Coconut Snapper Curry", cat: .dish, price: 260, c1: 0xF2C85A, c2: 0xF4F0E8, energy: 70),
+            Good(id: "dish.catfish", name: "Blackened Catfish", cat: .dish, price: 150, c1: 0x3A2A1A, c2: 0xC88A4A, energy: 45),
+            Good(id: "dish.perch", name: "Perch Fry", cat: .dish, price: 160, c1: 0xE8B85A, c2: 0xC9B23A, energy: 50),
+            Good(id: "dish.herring", name: "Pickled Herring", cat: .dish, price: 170, c1: 0x5A7A98, c2: 0xF2F0E8, energy: 40),
+            Good(id: "dish.morel", name: "Morel Toast", cat: .dish, price: 190, c1: 0xD8A05A, c2: 0xB89A6A, energy: 45),
+            Good(id: "dish.porcini", name: "Porcini Soup", cat: .dish, price: 230, c1: 0x8A5A3A, c2: 0xF0E0C0, energy: 60),
+            Good(id: "dish.berrypie", name: "Wild Berry Pie", cat: .dish, price: 240, c1: 0x3A1A4A, c2: 0xE8B85A, energy: 70),
+            Good(id: "forage.meteorite", name: "Meteorite", cat: .forage, price: 600, c1: 0x4A3A3A, c2: 0xE8823A, energy: 0),
             Good(id: "dish.kale", name: "Kale & Trout Bowl", cat: .dish, price: 240, c1: 0x4A8A5A, c2: 0xF0A080, energy: 75),
             Good(id: "food.bread", name: "Bread", cat: .food, price: 35, c1: 0xD8A05A, c2: 0xF2D8A0, energy: 25),
             Good(id: "food.coffee", name: "Coffee", cat: .food, price: 60, c1: 0x6A3A1A, c2: 0xF0F0F0, energy: 40),
@@ -155,17 +169,31 @@ struct Recipe {
     let id: String
     let name: String
     let station: Station
-    let inputs: [(String, Int)]   // "fish" = any fish from cooler/chests
+    let inputs: [(String, Int)]   // a fish species id takes that fish from cooler/chests/fridge/freezer
     let output: String
 
     static let all: [Recipe] = [
-        Recipe(id: "r.grilled", name: "Grilled Fish", station: .stove, inputs: [("fish", 1), ("timber", 1)], output: "dish.grilled"),
-        Recipe(id: "r.chips", name: "Fish & Chips", station: .stove, inputs: [("fish", 1), ("crop.potato", 1), ("timber", 1)], output: "dish.chips"),
-        Recipe(id: "r.tacos", name: "Fish Tacos", station: .stove, inputs: [("fish", 1), ("crop.corn", 1), ("crop.tomato", 1), ("timber", 1)], output: "dish.tacos"),
-        Recipe(id: "r.chowder", name: "Seafood Chowder", station: .stove, inputs: [("fish", 1), ("crop.potato", 1), ("crop.carrot", 1), ("timber", 1)], output: "dish.chowder"),
-        Recipe(id: "r.pie", name: "Pumpkin Fish Pie", station: .stove, inputs: [("fish", 1), ("crop.pumpkin", 1), ("timber", 2)], output: "dish.pie"),
-        Recipe(id: "r.sushi", name: "Sushi Platter", station: .stove, inputs: [("fish", 2), ("timber", 1)], output: "dish.sushi"),
-        Recipe(id: "r.kale", name: "Kale & Trout Bowl", station: .stove, inputs: [("fish", 1), ("crop.kale", 1), ("timber", 1)], output: "dish.kale"),
+        Recipe(id: "r.grilled", name: "Grilled Trout", station: .stove, inputs: [("rainbow", 1), ("timber", 1)], output: "dish.grilled"),
+        Recipe(id: "r.chips", name: "Fish & Chips", station: .stove, inputs: [("cod", 1), ("crop.potato", 1), ("timber", 1)], output: "dish.chips"),
+        Recipe(id: "r.tacos", name: "Fish Tacos", station: .stove, inputs: [("mahimahi", 1), ("crop.corn", 1), ("crop.tomato", 1), ("timber", 1)], output: "dish.tacos"),
+        Recipe(id: "r.chowder", name: "Seafood Chowder", station: .stove, inputs: [("haddock", 1), ("crop.potato", 1), ("crop.carrot", 1), ("timber", 1)], output: "dish.chowder"),
+        Recipe(id: "r.pie", name: "Pumpkin Fish Pie", station: .stove, inputs: [("walleye", 1), ("crop.pumpkin", 1), ("timber", 2)], output: "dish.pie"),
+        Recipe(id: "r.sushi", name: "Sushi Platter", station: .stove, inputs: [("tuna", 1), ("salmon", 1), ("timber", 1)], output: "dish.sushi"),
+        Recipe(id: "r.kale", name: "Kale & Trout Bowl", station: .stove, inputs: [("brooktrout", 1), ("crop.kale", 1), ("timber", 1)], output: "dish.kale"),
+        // Crab-pot and foraging recipes
+        Recipe(id: "r.crabcakes", name: "Crab Cakes", station: .stove, inputs: [("shell.bluecrab", 1), ("crop.potato", 1), ("timber", 1)], output: "dish.crabcakes"),
+        Recipe(id: "r.lobsterroll", name: "Lobster Roll", station: .stove, inputs: [("shell.lobster", 1), ("food.bread", 1), ("timber", 1)], output: "dish.lobsterroll"),
+        Recipe(id: "r.shrimp", name: "Shrimp Skewers", station: .stove, inputs: [("shell.shrimp", 2), ("timber", 1)], output: "dish.shrimp"),
+        Recipe(id: "r.boil", name: "Crayfish Boil", station: .stove, inputs: [("shell.crayfish", 3), ("crop.corn", 1), ("crop.potato", 1), ("timber", 1)], output: "dish.boil"),
+        Recipe(id: "r.mussels", name: "Garlic Mussels", station: .stove, inputs: [("shell.mussel", 2), ("forage.ramps", 1), ("timber", 1)], output: "dish.mussels"),
+        Recipe(id: "r.snowcrab", name: "Snow Crab Feast", station: .stove, inputs: [("shell.snowcrab", 2), ("timber", 1)], output: "dish.snowcrab"),
+        Recipe(id: "r.curry", name: "Coconut Snapper Curry", station: .stove, inputs: [("redsnapper", 1), ("forage.coconut", 1), ("timber", 1)], output: "dish.curry"),
+        Recipe(id: "r.catfish", name: "Blackened Catfish", station: .stove, inputs: [("catfish", 1), ("timber", 1)], output: "dish.catfish"),
+        Recipe(id: "r.perch", name: "Perch Fry", station: .stove, inputs: [("perch", 2), ("food.bread", 1), ("timber", 1)], output: "dish.perch"),
+        Recipe(id: "r.herring", name: "Pickled Herring", station: .stove, inputs: [("herring", 2), ("forage.ramps", 1), ("timber", 1)], output: "dish.herring"),
+        Recipe(id: "r.morel", name: "Morel Toast", station: .stove, inputs: [("forage.morel", 1), ("food.bread", 1), ("timber", 1)], output: "dish.morel"),
+        Recipe(id: "r.porcini", name: "Porcini Soup", station: .stove, inputs: [("forage.porcini", 1), ("crop.potato", 1), ("timber", 1)], output: "dish.porcini"),
+        Recipe(id: "r.berrypie", name: "Wild Berry Pie", station: .stove, inputs: [("forage.blackberry", 2), ("food.bread", 1), ("timber", 1)], output: "dish.berrypie"),
         Recipe(id: "w.copper", name: "Copper Bar", station: .welder, inputs: [("copper", 3), ("coal", 1)], output: "copperbar"),
         Recipe(id: "w.iron", name: "Iron Bar", station: .welder, inputs: [("iron", 3), ("coal", 1)], output: "ironbar"),
         Recipe(id: "w.steel", name: "Steel Bar", station: .welder, inputs: [("ironbar", 1), ("coal", 2)], output: "steelbar"),
@@ -187,7 +215,7 @@ struct Recipe {
 
     func canMake(_ s: SaveData) -> Bool {
         if let (k, l) = toolUpgrade, Tools.level(k, s) >= l { return false }
-        return inputs.allSatisfy { $0.0 == "fish" ? s.anyFishCount >= $0.1 : s.count($0.0) >= $0.1 }
+        return inputs.allSatisfy { FishSpecies.byID[$0.0] != nil ? s.fishCount($0.0) >= $0.1 : s.count($0.0) >= $0.1 }
     }
 }
 

@@ -607,7 +607,7 @@ enum Market {
 
     static func price(_ c: CaughtFish, day: Int, sellBonus: Double) -> Int {
         guard let s = FishSpecies.byID[c.id] else { return c.value }
-        return Int((Double(c.value) * multiplier(s, day: day) * (1 + sellBonus) * c.freshness).rounded())
+        return Int((Double(c.value) * multiplier(s, day: day) * (1 + sellBonus) * c.freshness * (c.isSmoked ? 1.5 : 1)).rounded())
     }
 }
 
@@ -1039,6 +1039,9 @@ struct CaughtFish: Codable {
     let size: Double
     let value: Int  // base value; the market sets the actual sale price
     var fresh: Double?  // 1.0 = just caught; nil (old saves) counts as fresh
+    /// Smoked in the smokehouse: never spoils and sells for 50% more.
+    var smoked: Bool?
+    var isSmoked: Bool { smoked == true }
 
     init(id: String, size: Double, value: Int) {
         self.id = id
@@ -1050,6 +1053,7 @@ struct CaughtFish: Codable {
     var freshness: Double { fresh ?? 1 }
 
     func aged(_ amount: Double, floor: Double) -> CaughtFish {
+        if isSmoked { return self }
         var c = self
         c.fresh = max(floor, min(freshness, freshness - amount))
         return c
@@ -1138,6 +1142,16 @@ struct SaveData: Codable {
     /// Island extras: last day each was used, and whether the captain's journal was read.
     var islandDays: [String: Int] = [:]
     var captainsJournal = false
+    /// The smokehouse by the house: fish inside come out smoked the next morning.
+    var smokehouseBuilt = false
+    var smoker: [CaughtFish] = []
+    var smokerDay = 0
+    /// The dog: adopted from the mailbox, petted once a day, digs things up some mornings.
+    var dogAdopted = false
+    var dogPetDay = 0
+    var dogDigDay = 0
+    /// Boat upgrades fitted to every boat: "tank", "engine", "holders".
+    var boatUpgrades: [String] = []
     /// Fishing books (habitat raw values) carried in the backpack.
     var bagBooks: [String] = []
     /// Non-fish things kept in the storage chests (timber, ore, food...).
@@ -1234,6 +1248,13 @@ struct SaveData: Codable {
         fairJudgedDay = try c.decodeIfPresent(Int.self, forKey: .fairJudgedDay) ?? 0
         islandDays = try c.decodeIfPresent([String: Int].self, forKey: .islandDays) ?? [:]
         captainsJournal = try c.decodeIfPresent(Bool.self, forKey: .captainsJournal) ?? false
+        smokehouseBuilt = try c.decodeIfPresent(Bool.self, forKey: .smokehouseBuilt) ?? false
+        smoker = try c.decodeIfPresent([CaughtFish].self, forKey: .smoker) ?? []
+        smokerDay = try c.decodeIfPresent(Int.self, forKey: .smokerDay) ?? 0
+        dogAdopted = try c.decodeIfPresent(Bool.self, forKey: .dogAdopted) ?? false
+        dogPetDay = try c.decodeIfPresent(Int.self, forKey: .dogPetDay) ?? 0
+        dogDigDay = try c.decodeIfPresent(Int.self, forKey: .dogDigDay) ?? 0
+        boatUpgrades = try c.decodeIfPresent([String].self, forKey: .boatUpgrades) ?? []
         bagBooks = try c.decodeIfPresent([String].self, forKey: .bagBooks) ?? []
         chestItems = try c.decodeIfPresent([String: Int].self, forKey: .chestItems) ?? [:]
     }
@@ -1270,9 +1291,15 @@ struct SaveData: Codable {
     /// Gallons needed to fill the car and the hitched boat (if it has a motor).
     var gasNeeded: (car: Double, boat: Double) {
         let c = activeCar.map { (1 - fuelLevel($0.id)) * $0.tank } ?? 0
-        let b = boat.map { $0.motorized ? (1 - fuelLevel($0.id)) * $0.tank : 0 } ?? 0
+        let b = boat.map { $0.motorized ? (1 - fuelLevel($0.id)) * boatTank($0) : 0 } ?? 0
         return (c, b)
     }
+
+    // Boat upgrades
+    func boatTank(_ b: Boat) -> Double { b.tank * (boatUpgrades.contains("tank") ? 1.5 : 1) }
+    func boatRange(_ b: Boat) -> Double { b.range * (boatUpgrades.contains("tank") ? 1.5 : 1) }
+    var boatSpeedFactor: Double { boatUpgrades.contains("engine") ? 1.2 : 1 }
+    var smokerReady: Bool { !smoker.isEmpty && smokerDay < day }
 
     /// Pays the warden. Returns what was actually paid (you can't pay more than you have).
     mutating func payFine(_ amount: Int) -> Int {
@@ -1373,6 +1400,8 @@ struct SaveData: Codable {
             b.size += e.size
             b.bar += e.bar
         }
+        // A whale was sighted off the pier today
+        if WorldEvent.on(day: day) == .whale && habitat == .deepSea { b.luck += 0.05 }
         // The whaler captain's journal from Frostholm Isle
         if captainsJournal && habitat == .northSea { b.luck += 0.03 }
         // Books: general know-how plus local knowledge

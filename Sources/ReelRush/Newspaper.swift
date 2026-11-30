@@ -116,7 +116,8 @@ final class NewspaperScene: BaseScene {
         head("EVENTS", lx)
         if let f = Festival.on(day: s.day) { line("TODAY: \(f.name.uppercased())! " + f.blurb, lx, color: PColor(0x2E8A2A)) }
         if let c = Competition.on(day: s.day) { line("CONTEST TODAY: \(c.name.uppercased()) AT \(c.habitat.spotName.uppercased()) · ENTRY \(c.fee)G · 6 AM - 4 PM AT THE TOWN BOARD.", lx, color: PColor(0x2E8A2A)) }
-        if Festival.on(day: s.day) == nil && Competition.on(day: s.day) == nil { line("NOTHING ON TODAY.", lx, color: PColor(0x7A5A3A)) }
+        if let e = WorldEvent.on(day: s.day) { line(e.headline, lx, color: PColor(0x2A64C8)) }
+        if Festival.on(day: s.day) == nil && Competition.on(day: s.day) == nil && WorldEvent.on(day: s.day) == nil { line("NOTHING ON TODAY.", lx, color: PColor(0x7A5A3A)) }
         let (nf, nd) = Festival.next(after: s.day + 1), (nc, ncd) = Competition.next(after: s.day + 1)
         line("COMING UP: \(nc.name.uppercased()) (\(GameCalendar.label(ncd).uppercased())), \(nf.name.uppercased()) (\(GameCalendar.label(nd).uppercased())).", lx, color: PColor(0x7A5A3A))
         y -= 14

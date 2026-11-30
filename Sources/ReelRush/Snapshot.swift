@@ -170,6 +170,13 @@ func runSnapshots(view: SKView, dir: String) {
     steps.append(("71_turtle_cay", { game.mapScene.debugWalk(to: game.mapScene.world.center(312, 28), facing: .left) }))
     steps.append(("72_frost_cabin", { game.save.day = 45; game.mapScene.debugWalk(to: game.mapScene.world.center(321, 169), facing: .up) }))
 
+    steps.append(("73_home_dog_smokehouse", {
+        game.save.day = 8; setTime(10, .sunny); game.save.dogAdopted = true; game.save.smokehouseBuilt = true
+        present(game.mapScene); game.mapScene.placeAtHome()
+    }))
+    steps.append(("74_smokehouse", { game.save.cooler = [CaughtFish(id: "cod", size: 60, value: 18), CaughtFish(id: "salmon", size: 90, value: 95)]; present(SmokehouseScene(size: Game.sceneSize)) }))
+    steps.append(("75_stove_recipes", { game.save.stoveLit = true; present(CraftScene(station: .stove)) }))
+
     func run(_ i: Int) {
         guard i < steps.count else { NSApp.terminate(nil); return }
         steps[i].1()

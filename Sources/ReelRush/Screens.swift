@@ -517,6 +517,28 @@ final class ShopScene: BaseScene {
         }
     }
 
+    static let boatUpgrades: [(id: String, name: String, price: Int, detail: String)] = [
+        ("tank", "Big Fuel Tank", 1500, "+50% FUEL CAPACITY AND RANGE FOR EVERY MOTORBOAT"),
+        ("engine", "Tuned Engine", 2500, "EVERY BOAT GOES 20% FASTER"),
+        ("holders", "Trolling Rod Holders", 1200, "TROLLING STRIKES COME 50% MORE OFTEN"),
+    ]
+
+    private func boatUpgradeCards(_ s: SaveData) -> [Card] {
+        Self.boatUpgrades.map { u in
+            let owned = s.boatUpgrades.contains(u.id)
+            return Card(title: u.name, icon: BoatArt.side(.skiff, front: true), status: owned ? "FITTED" : "\(u.price)G",
+                        statusColor: owned ? PColor(0x2E8A2A) : (s.coins >= u.price ? PColor(0x9A6010) : PColor(0xC8281A)),
+                        detail: "BOAT UPGRADE · " + u.detail) {
+                let game = Game.shared
+                guard !game.save.boatUpgrades.contains(u.id) else { return ("ALREADY FITTED TO YOUR BOATS.", false) }
+                guard game.save.coins >= u.price else { return ("NEED \(u.price - game.save.coins)G MORE!", false) }
+                game.save.coins -= u.price
+                game.save.boatUpgrades.append(u.id)
+                return ("\(u.name.uppercased()) FITTED TO ALL YOUR BOATS!", true)
+            }
+        }
+    }
+
     private func cards() -> [Card] {
         let s = Game.shared.save
         switch tab {
@@ -594,7 +616,7 @@ final class ShopScene: BaseScene {
                     if game.save.hitched == nil { game.save.hitched = b.id }
                     return ("THE \(b.name.uppercased()) IS IN YOUR BOAT SHED AT HOME!", true)
                 }
-            } + [fishFinderCard(s), {
+            } + boatUpgradeCards(s) + [fishFinderCard(s), {
                 let pot = Good.byID["tool.crabpot"]!
                 return Card(title: "Crab Pot", icon: GoodArt.icon(pot.id), status: "\(pot.price)G",
                             statusColor: s.coins >= pot.price ? PColor(0x9A6010) : PColor(0xC8281A),

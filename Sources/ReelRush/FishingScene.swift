@@ -732,6 +732,7 @@ final class FishingScene: BaseScene {
         var mult = bonus.bite / activity
         if boat != nil { mult *= 0.85 }
         if school { mult *= 0.55 }
+        if WorldEvent.frenzyWater(day: s.day) == habitat { mult *= 0.6 }  // feeding frenzy
         waitDuration = min(40, max(2.5, Double.random(in: 5...12) * mult))
         nibbles = (0..<Int.random(in: 1...5)).map { _ in Double.random(in: 0.8...max(1.0, waitDuration - 0.6)) }.sorted()
         message.text = "WAIT FOR A BITE..."

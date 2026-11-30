@@ -285,6 +285,7 @@ final class HouseScene: BaseScene {
                     let s = Game.shared.save
                     var msg = "GOOD MORNING!\n\(GameCalendar.label(s.day)) · \(s.weather.name.uppercased())"
                     if let c = Competition.on(day: s.day) { msg += "\nTODAY: \(c.name.uppercased())!" }
+                if let e = WorldEvent.on(day: s.day) { msg += "\n" + PixelFont.wrap(e.headline, maxWidth: 260) }
                     if s.spoiledToday > 0 { msg += "\n\(s.spoiledToday) PRODUCE SPOILED - USE A FRIDGE!" }
                     self?.say(msg)
                 },
@@ -368,6 +369,7 @@ final class HouseScene: BaseScene {
                 let s = Game.shared.save
                 var msg = "GOOD MORNING!\n\(GameCalendar.label(s.day)) · \(s.weather.name.uppercased())"
                 if let c = Competition.on(day: s.day) { msg += "\nTODAY: \(c.name.uppercased())!" }
+                if let e = WorldEvent.on(day: s.day) { msg += "\n" + PixelFont.wrap(e.headline, maxWidth: 260) }
                 if s.spoiledToday > 0 { msg += "\n\(s.spoiledToday) PRODUCE SPOILED - USE A FRIDGE!" }
                 for n in s.news { msg += "\n" + PixelFont.wrap(n, maxWidth: 260) }
                 Game.shared.save.news = []

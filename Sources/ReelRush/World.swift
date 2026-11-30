@@ -50,7 +50,7 @@ struct TreeSpot {
     var key: String { "\(x),\(y)" }
 }
 
-enum BuildingKind: String { case tackle, general, house, cottageA, cottageB, cottageC, mine, fountain, shed, boatShed, autos, villa, townHall, gas, garage }
+enum BuildingKind: String { case tackle, general, house, cottageA, cottageB, cottageC, mine, fountain, shed, boatShed, autos, villa, townHall, gas, garage, smokehouse }
 
 struct Building {
     let kind: BuildingKind
@@ -86,6 +86,7 @@ final class WorldMap {
         Building(kind: .shed, x: 65, y: 72, w: 3, h: 2),
         Building(kind: .boatShed, x: 51, y: 72, w: 4, h: 3),
         Building(kind: .garage, x: 45, y: 72, w: 5, h: 3),
+        Building(kind: .smokehouse, x: 69, y: 72, w: 3, h: 2),
         Building(kind: .autos, x: 118, y: 80, w: 5, h: 3),
         Building(kind: .townHall, x: 133, y: 80, w: 5, h: 3),
         Building(kind: .gas, x: 113, y: 80, w: 4, h: 2),
