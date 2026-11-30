@@ -9,7 +9,7 @@ open build/ReelRush.app
 ```
 
 ## Sharing with friends
-`./build.sh` also makes `build/ReelRush-v1.0.zip`. Send that file. Your friend unzips it, then **right-click → Open** the app the first time (it isn't signed with a paid Apple developer certificate, so macOS asks once). After that it opens normally. Needs macOS 13 or newer.
+`./build.sh` also makes `build/ReelRush-v1.1.zip` and a disk image, `build/ReelRush-v1.1.dmg` (the one attached to GitHub releases). Send either file. Your friend unzips it, then **right-click → Open** the app the first time (it isn't signed with a paid Apple developer certificate, so macOS asks once). After that it opens normally. Needs macOS 13 or newer.
 
 ## Self-test
 `build/ReelRush --selftest` checks the game's rules (fish odds, bag, licenses, gas, saves, rods, recipes, music, events and the map) without opening a window.

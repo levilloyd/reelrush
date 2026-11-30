@@ -3,6 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+VERSION=1.1
+BUILD_NUMBER=2
 APP=build/ReelRush.app
 BIN=build/ReelRush
 mkdir -p build
@@ -39,8 +41,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleIdentifier</key><string>com.reelrush.game</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.0</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>$VERSION</string>
+    <key>CFBundleVersion</key><string>$BUILD_NUMBER</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.arcade-games</string>
     <key>NSHighResolutionCapable</key><true/>
@@ -51,8 +53,20 @@ PLIST
 codesign --force --deep -s - "$APP" >/dev/null 2>&1 || true
 
 # A zip that's ready to send to friends (see "Sharing" in the README)
-ZIP=build/ReelRush-v1.0.zip
-rm -f "$ZIP"
+ZIP=build/ReelRush-v$VERSION.zip
+rm -f build/ReelRush-v*.zip
 ditto -c -k --keepParent "$APP" "$ZIP"
+
+# A disk image for GitHub releases: drag the app onto the Applications shortcut.
+DMG=build/ReelRush-v$VERSION.dmg
+STAGE=build/dmg
+rm -rf "$STAGE" build/ReelRush-v*.dmg
+mkdir -p "$STAGE"
+cp -R "$APP" "$STAGE/"
+ln -s /Applications "$STAGE/Applications"
+hdiutil create -volname "Reel Rush $VERSION" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
+rm -rf "$STAGE"
+
 echo "✓ Built $APP  —  run with: open $APP"
 echo "✓ Shareable copy: $ZIP"
+echo "✓ Disk image: $DMG"
