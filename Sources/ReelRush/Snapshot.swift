@@ -167,7 +167,7 @@ func runSnapshots(view: SKView, dir: String) {
         present(game.mapScene)
         game.mapScene.debugWalk(to: game.mapScene.world.center(322, 97), facing: .up)
     }))
-    steps.append(("71_turtle_cay", { game.mapScene.debugWalk(to: game.mapScene.world.center(312, 28), facing: .left) }))
+    steps.append(("71_turtle_cove", { game.mapScene.debugWalk(to: game.mapScene.world.center(312, 28), facing: .left) }))
     steps.append(("72_frost_cabin", { game.save.day = 45; game.mapScene.debugWalk(to: game.mapScene.world.center(321, 169), facing: .up) }))
 
     steps.append(("73_home_dog_smokehouse", {
@@ -185,7 +185,7 @@ func runSnapshots(view: SKView, dir: String) {
         game.mapScene.debugWalk(to: game.mapScene.world.center(314, 158), facing: .up)
     }))
     steps.append(("79_gull_rock_pools", { game.save.day = 20; setTime(11, .sunny); game.mapScene.debugWalk(to: game.mapScene.world.center(326, 92), facing: .right) }))
-    steps.append(("80_turtle_cay_mangroves", { game.mapScene.debugWalk(to: game.mapScene.world.center(324, 27), facing: .right) }))
+    steps.append(("80_turtle_cove_mangroves", { game.mapScene.debugWalk(to: game.mapScene.world.center(324, 27), facing: .right) }))
     steps.append(("81_fish_mangrove", { present(FishingScene(habitat: .mangrove, boat: nil, school: false)) }))
     steps.append(("82_bigmap_islands", { present(game.mapScene); game.mapScene.keyPressed(Key.m) }))
 

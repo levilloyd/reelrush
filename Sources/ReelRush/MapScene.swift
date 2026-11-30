@@ -386,7 +386,7 @@ final class MapScene: BaseScene {
     }
     private var bottleSprite: SKSpriteNode?
 
-    /// Island features: Gull Rock's lighthouse, Frostholm's cabin, Turtle Cay's treasure and turtles, Paradise's bottle.
+    /// Island features: Gull Rock's lighthouse, Frostholm's cabin, Turtle Cove's treasure and turtles, Paradise's bottle.
     private func buildIslandExtras() {
         func place(_ tex: SKTexture, _ spot: IslandSpot, dy: CGFloat = -4) -> SKSpriteNode {
             let s = pixelSprite(tex, scale: 2)
@@ -403,7 +403,7 @@ final class MapScene: BaseScene {
         xMarkSprite?.zPosition = 2
         bottleSprite = place(PropArt.bottle(), .bottle, dy: 8)
         bottleSprite?.run(.repeatForever(.sequence([.moveBy(x: 0, y: 3, duration: 0.9), .moveBy(x: 0, y: -3, duration: 0.9)])))
-        // Turtles wander the sandy rim of Turtle Cay
+        // Turtles wander the sandy rim of Turtle Cove
         let cay = WorldMap.isles["cay"]!
         let rim = [2.5, 3.4, 4.4, 5.6].map { a in (Int((cay.cx + cay.rx * 0.78 * cos(a)).rounded()), Int((cay.cy + cay.ry * 0.78 * sin(a)).rounded())) }
         for (i, (x, y)) in rim.enumerated() {

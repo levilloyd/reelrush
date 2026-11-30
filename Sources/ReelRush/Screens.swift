@@ -360,6 +360,8 @@ final class ShopScene: BaseScene {
     private var tab: Tab
     private var selected = 0
     private var fishSource = 0  // 0 cooler, 1 chests, 2 fridge, 3 freezer
+    /// How many of the selected kind SPACE sells (0 = all of it).
+    private var amount = 0
     private var fishSources: [Int] { [0, 1] + (Game.shared.save.hasFridge ? [2] : []) + (Game.shared.save.hasFreezer ? [3] : []) }
     private func fishList(_ s: SaveData) -> [CaughtFish] { [s.cooler, s.chest, s.fridgeFish, s.freezer][fishSource] }
     private var sourceName: String { ["COOLER", "CHESTS", "FRIDGE", "FREEZER"][fishSource] }
@@ -476,6 +478,17 @@ final class ShopScene: BaseScene {
             let unit = sellPrice(g.id, s)
             return (g.id, g.name, s.count(g.id), unit * s.count(g.id), Double(unit) / Double(max(1, g.price)), GoodArt.icon(g.id), PColor.ink)
         }.sorted { $0.price > $1.price }
+    }
+
+    /// The fish of one kind in the current storage, in the order they get sold (cheapest first).
+    private func fishToSell(_ id: String, _ s: SaveData) -> [CaughtFish] {
+        fishList(s).filter { $0.id == id }.sorted { Market.price($0, day: s.day, sellBonus: s.sellBonus) < Market.price($1, day: s.day, sellBonus: s.sellBonus) }
+    }
+
+    /// What selling `n` of the kind would pay.
+    private func priceFor(_ id: String, _ n: Int, _ s: SaveData) -> Int {
+        if tab == .sellFish { return fishToSell(id, s).prefix(n).reduce(0) { $0 + Market.price($1, day: s.day, sellBonus: s.sellBonus) } }
+        return sellPrice(id, s) * n
     }
 
     private func sellPrice(_ id: String, _ s: SaveData) -> Int {
@@ -870,8 +883,8 @@ final class ShopScene: BaseScene {
         default: buildCards()
         }
         switch tab {
-        case .sellFish: help.text = "C: SWITCH STORAGE   ↑↓: CHOOSE   SPACE: SELL KIND   X: SELL ALL   TAB: NEXT   ESC: LEAVE"
-        case .sellProduce, .sellGoods: help.text = "↑↓: CHOOSE   SPACE: SELL KIND   X: SELL ALL   TAB: NEXT   ESC: LEAVE"
+        case .sellFish: help.text = "C: STORAGE   ↑↓: CHOOSE   Q/E: AMOUNT (SHIFT ×10)   SPACE: SELL   X: SELL ALL   TAB: NEXT   ESC: LEAVE"
+        case .sellProduce, .sellGoods: help.text = "↑↓: CHOOSE   Q/E: AMOUNT (SHIFT ×10)   SPACE: SELL   X: SELL ALL   TAB: NEXT   ESC: LEAVE"
         default: help.text = "ARROWS: CHOOSE   SPACE: BUY   TAB / NUMBERS: TABS   ESC: LEAVE"
         }
     }
@@ -914,7 +927,8 @@ final class ShopScene: BaseScene {
             let n = inkLabel(r.name.uppercased(), scale: 3, color: r.color, align: .left)
             n.position = CGPoint(x: -370, y: 0)
             row.addChild(n)
-            let c = inkLabel("×\(r.count)", scale: 3, align: .right)
+            let sel = i == selected ? chosenAmount(amount, of: r.count) : r.count
+            let c = inkLabel(i == selected ? "\(sel)/\(r.count)" : "×\(r.count)", scale: 3, color: i == selected && sel < r.count ? PColor(0x2A64C8) : .ink, align: .right)
             c.position = CGPoint(x: 90, y: 0)
             row.addChild(c)
             let m = r.mult
@@ -923,7 +937,7 @@ final class ShopScene: BaseScene {
             let ml = inkLabel(String(format: "%@ ×%.2f", arrow, m), scale: 2, color: mc, align: .right)
             ml.position = CGPoint(x: 250, y: 0)
             row.addChild(ml)
-            let v = inkLabel("\(r.price)G", scale: 3, color: PColor(0x9A6010), align: .right)
+            let v = inkLabel("\(i == selected ? priceFor(r.id, sel, save) : r.price)G", scale: 3, color: PColor(0x9A6010), align: .right)
             v.position = CGPoint(x: 430, y: 0)
             row.addChild(v)
         }
@@ -1064,7 +1078,34 @@ final class ShopScene: BaseScene {
         guard !rows.isEmpty else { say("NOTHING TO SELL!", good: false); return }
         let ids: Set<String> = all ? Set(rows.map { $0.id }) : [rows[selected].id]
         var total = 0, n = 0
-        if tab == .sellFish {
+        if !all {
+            // Just the chosen amount of the selected kind.
+            let r = rows[selected], want = chosenAmount(amount, of: r.count)
+            total = priceFor(r.id, want, game.save)
+            if tab == .sellFish {
+                // Sell the cheapest `want` fish of this kind, wherever they sit in the storage.
+                let day = game.save.day, bonus = game.save.sellBonus
+                func sellCheapest(_ lists: inout [[CaughtFish]]) {
+                    var spots: [(l: Int, i: Int, p: Int)] = []
+                    for (l, list) in lists.enumerated() { for (i, f) in list.enumerated() where f.id == r.id { spots.append((l, i, Market.price(f, day: day, sellBonus: bonus))) } }
+                    for s in spots.sorted(by: { $0.p < $1.p }).prefix(want).sorted(by: { ($0.l, $0.i) > ($1.l, $1.i) }) {
+                        lists[s.l].remove(at: s.i); n += 1
+                    }
+                }
+                switch fishSource {
+                case 1:
+                    var lists = game.save.chestBoxes.map { $0.fish }
+                    sellCheapest(&lists)
+                    for i in lists.indices { game.save.chestBoxes[i].fish = lists[i] }
+                case 2: var l = [game.save.fridgeFish]; sellCheapest(&l); game.save.fridgeFish = l[0]
+                case 3: var l = [game.save.freezer]; sellCheapest(&l); game.save.freezer = l[0]
+                default: var l = [game.save.cooler]; sellCheapest(&l); game.save.cooler = l[0]
+                }
+            } else {
+                game.save.take(r.id, want)
+                n = want
+            }
+        } else if tab == .sellFish {
             let day = game.save.day, bonus = game.save.sellBonus
             func take(_ list: inout [CaughtFish]) {
                 list.removeAll { c in
@@ -1089,6 +1130,7 @@ final class ShopScene: BaseScene {
             }
         }
         game.save.coins += total
+        amount = 0
         game.save.persist()
         say("SOLD \(n) ITEM\(n == 1 ? "" : "S") FOR \(total)G!", good: true)
         rebuild()
@@ -1125,6 +1167,16 @@ final class ShopScene: BaseScene {
         if let i = Key.numbers.firstIndex(of: key), i < tabs.count { switchTab(tabs[i]); return }
         let grid = !(tab == .sellFish || tab == .sellProduce || tab == .sellGoods)
         let isList = tab == .sellFish || tab == .sellProduce || tab == .sellGoods
+        if isList && (key == Key.q || key == Key.e) {
+            let rows = sellRows()
+            guard selected < rows.count else { return }
+            amount = stepAmount(amount, of: rows[selected].count, up: key == Key.e)
+            Sound.play("Tink", volume: 0.2)
+            rebuild()
+            return
+        }
+        let before = (selected, tab, fishSource)
+        defer { if before != (selected, tab, fishSource) { amount = 0 } }
         switch key {
         case Key.tab: switchTab(tabs[(tabs.firstIndex(of: tab)! + 1) % tabs.count])
         case Key.left, Key.a: selected = max(0, selected - 1); rebuild()

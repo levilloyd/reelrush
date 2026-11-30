@@ -55,7 +55,7 @@ enum Habitat: String, CaseIterable, Codable {
         case .midSea: return "Driftwood Banks"
         case .frostPond: return "Frostholm Pool"
         case .tidePool: return "Gull Rock Pools"
-        case .mangrove: return "Turtle Cay Mangroves"
+        case .mangrove: return "Turtle Cove Mangroves"
         }
     }
 
@@ -458,7 +458,7 @@ struct FishSpecies {
         f("greenlandhalibut", "Greenland Halibut", .northSea, .rare, 60...110, 160, 0.74, .sinker, .round, .plain, 0x4A4038, 0x6A5A4A, 0x2A2420, .allDay, "PW"),
         f("greenlandshark", "Greenland Shark", .northSea, .legendary, 300...550, 1400, 0.96, .sinker, .shark, .plain, 0x5A5E66, 0x8A8E96, 0x3A3E46, .night, "FW"),
         f("seaperch", "Atlantic Redfish", .northSea, .legendary, 40...60, 700, 0.90, .mixed, .normal, .spots, 0xD84A3A, 0xF8C0A8, 0xA82A1A, .night, "W"),
-        // Turquoise Shallows around Turtle Cay (warm southern water)
+        // Turquoise Shallows around Turtle Cove (warm southern water)
         f("yellowtail", "Yellowtail Snapper", .southSea, .common, 25...45, 14, 0.25, .darter, .normal, .stripes, 0x8AA0C8, 0xF0F0F8, 0xF2D23A, .day, "PSFW"),
         f("hogfish", "Hogfish", .southSea, .common, 30...60, 16, 0.28, .smooth, .tall, .plain, 0xE8A07A, 0xFFE0C8, 0xC8603A, .day, "PSF"),
         f("spanishmack", "Spanish Mackerel", .southSea, .common, 30...60, 15, 0.30, .darter, .long, .spots, 0x5A8AB8, 0xEEF2F8, 0xE8C83A, .dawnDusk, "SF"),
@@ -494,7 +494,7 @@ struct FishSpecies {
         f("cabezon", "Cabezon", .tidePool, .rare, 40...90, 150, 0.74, .sinker, .normal, .spots, 0x6A5A3A, 0xA89A6A, 0x3A4A2A, .day, "FW"),
         f("opaleye", "Opaleye", .tidePool, .rare, 25...60, 120, 0.70, .smooth, .tall, .plain, 0x4A6A4A, 0xA8B8A0, 0x2A4A3A, .day, "PS"),
         f("wolfeel", "Wolf Eel", .tidePool, .legendary, 120...240, 950, 0.94, .sinker, .long, .spots, 0x7A7A70, 0xC8C8C0, 0x4A4A44, .night, "FW"),
-        // Turtle Cay mangroves
+        // Turtle Cove mangroves
         f("mangrovesnapper", "Mangrove Snapper", .mangrove, .common, 25...45, 15, 0.28, .darter, .normal, .plain, 0x8A5A4A, 0xE0C0A8, 0xC84A3A, .dawnDusk, "PSFW"),
         f("checkeredpuffer", "Checkered Puffer", .mangrove, .common, 15...30, 12, 0.20, .floater, .round, .spots, 0x8A8A5A, 0xF0F0E0, 0x5A5A3A, .day, "PSFW"),
         f("sheepsheadminnow", "Sheepshead Minnow", .mangrove, .common, 4...7, 6, 0.12, .darter, .round, .plain, 0x7A8A6A, 0xE8D0A0, 0x3A4A3A, .day, "PSFW"),
@@ -711,7 +711,7 @@ struct Boat {
     var motorized: Bool { kind != .kayak && kind != .row }
     /// Tank size in gallons and how many tiles a full tank lasts.
     var tank: Double { [BoatKind.skiff: 6, .bass: 20, .pontoon: 25, .trawler: 80, .yacht: 120][kind] ?? 0 }
-    var range: Double { [BoatKind.skiff: 500, .bass: 500, .pontoon: 450, .trawler: 900, .yacht: 1000][kind] ?? 1 }
+    var range: Double { [BoatKind.skiff: 1000, .bass: 1000, .pontoon: 900, .trawler: 1800, .yacht: 2000][kind] ?? 1 }
 
     static let all: [Boat] = [
         Boat(kind: .kayak, name: "Kayak", price: 250, speed: 190, waters: Habitat.fresh, sizeBonus: 0.08, extraChance: 0.1, capacity: 25, big: false,
@@ -785,7 +785,7 @@ struct Car {
 
     /// Tank size in gallons and how many tiles a full tank lasts.
     var tank: Double { ["car.pickup": 16, "car.jeep": 18, "car.truck": 26, "car.coupe": 14][id] ?? 15 }
-    var range: Double { ["car.pickup": 700, "car.jeep": 650, "car.truck": 600, "car.coupe": 550][id] ?? 600 }
+    var range: Double { ["car.pickup": 1400, "car.jeep": 1300, "car.truck": 1200, "car.coupe": 1100][id] ?? 1200 }
 
     static let all: [Car] = [
         Car(id: "car.pickup", name: "Old Pickup", price: 1200, speed: 430, tow: 1, body: 0x9A5A2A, blurb: "Rusty but trusty. Tows small trailers."),

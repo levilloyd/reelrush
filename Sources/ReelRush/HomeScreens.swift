@@ -415,6 +415,8 @@ final class StorageScene: BaseScene {
     let chestIndex: Int
     private var column = 0
     private var row = [0, 0]
+    /// How many of the selected kind SPACE moves (0 = all of it).
+    private var amount = 0
     private let content = SKNode()
     private let feedback = inkLabel("", scale: 3)
     private var built = false
@@ -458,7 +460,7 @@ final class StorageScene: BaseScene {
         addChild(content)
         feedback.position = CGPoint(x: 640, y: 92)
         addChild(feedback)
-        let help = inkLabel("←→: SIDE   ↑↓: CHOOSE   SPACE: MOVE KIND   X: MOVE ALL   ESC: BACK", scale: 2, color: PColor(0x9A6A3A))
+        let help = inkLabel("←→: SIDE   ↑↓: CHOOSE   Q/E: AMOUNT (SHIFT ×10)   SPACE: MOVE   X: MOVE ALL   ESC: BACK", scale: 2, color: PColor(0x9A6A3A))
         help.position = CGPoint(x: 640, y: 44)
         addChild(help)
         rebuild()
@@ -533,7 +535,8 @@ final class StorageScene: BaseScene {
                 let n = inkLabel(e.name.uppercased(), scale: 2, color: e.color, align: .left)
                 n.position = CGPoint(x: -200, y: 0)
                 r.addChild(n)
-                var right = "×\(e.count)   ≈\(e.worth)G"
+                let pick = chosenAmount(amount, of: e.count)
+                var right = lit ? "MOVE \(pick)/\(e.count)   ≈\(e.worth * pick / max(1, e.count))G" : "×\(e.count)   ≈\(e.worth)G"
                 if let f = e.fresh { right = "\(Int(f * 100))% FRESH   " + right }
                 let c = inkLabel(right, scale: 2, color: (e.fresh ?? 1) < 0.75 ? PColor(0xC8281A) : .ink, align: .right)
                 c.position = CGPoint(x: 240, y: 0)
@@ -562,7 +565,7 @@ final class StorageScene: BaseScene {
         let toStorage = column == 0
         var moved = 0
         for e in entries {
-            var space = room(game.save, toStorage: toStorage, fish: e.isFish, id: e.id)
+            var space = min(room(game.save, toStorage: toStorage, fish: e.isFish, id: e.id), all ? e.count : chosenAmount(amount, of: e.count))
             guard space > 0 else { continue }
             if e.isFish {
                 var src: [CaughtFish], dst: [CaughtFish]
@@ -605,6 +608,7 @@ final class StorageScene: BaseScene {
             Sound.play("Funk", volume: 0.3)
             return
         }
+        amount = 0
         game.save.persist()
         feedback.text = "MOVED \(moved) ITEM\(moved == 1 ? "" : "S")."
         feedback.textColor = PColor(0x2E8A2A)
@@ -614,10 +618,16 @@ final class StorageScene: BaseScene {
 
     override func keyPressed(_ key: UInt16) {
         switch key {
-        case Key.left, Key.a: column = 0; rebuild()
-        case Key.right, Key.d: column = 1; rebuild()
-        case Key.up, Key.w: row[column] -= 1; rebuild()
-        case Key.down, Key.s: row[column] += 1; rebuild()
+        case Key.left, Key.a: column = 0; amount = 0; rebuild()
+        case Key.right, Key.d: column = 1; amount = 0; rebuild()
+        case Key.up, Key.w: row[column] -= 1; amount = 0; rebuild()
+        case Key.down, Key.s: row[column] += 1; amount = 0; rebuild()
+        case Key.q, Key.e:
+            let list = lists(Game.shared.save)[column]
+            guard row[column] < list.count else { return }
+            amount = stepAmount(amount, of: list[row[column]].count, up: key == Key.e)
+            Sound.play("Tink", volume: 0.2)
+            rebuild()
         case Key.space, Key.ret, Key.enter: move(all: false)
         case Key.x: move(all: true)
         case Key.esc: Game.shared.showHouse()

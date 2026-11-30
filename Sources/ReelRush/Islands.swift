@@ -4,7 +4,7 @@ import SpriteKit
 enum IslandSpot: String, CaseIterable {
     case lighthouse   // Gull Rock: Keeper Mae shares legendary fish lore
     case cabin        // Frostholm Isle: the old whaler's cabin (warm stove, captain's journal)
-    case treasure     // Turtle Cay: buried treasure, once a season
+    case treasure     // Turtle Cove: buried treasure, once a season
     case bottle       // Paradise Isle: a message in a bottle, about once a week
 
     /// Tile the feature stands on (made solid) and where you interact from.
@@ -36,7 +36,7 @@ enum IslandLore {
 
     static let bottleNotes = [
         "\"TO WHOEVER FINDS THIS: THE KELP FOREST GLOWS ON SUMMER NIGHTS. - A SAILOR\"",
-        "\"BURIED SOMETHING ON TURTLE CAY. LOOK FOR THE X. - CAPT. ROWE\"",
+        "\"BURIED SOMETHING ON TURTLE COVE. LOOK FOR THE X. - CAPT. ROWE\"",
         "\"DEEP BAIT FOR BOTTOM FEEDERS, SHALLOW FOR THE SURFACE CRUISERS. - OLD PETE\"",
         "\"THE GREENLAND SHARK IS OLDER THAN THE TOWN ITSELF.\"",
         "\"IF YOU'RE READING THIS, YOU'RE A LONG WAY FROM HOME. KEEP FISHING!\"",

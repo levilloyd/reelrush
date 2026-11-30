@@ -264,7 +264,7 @@ final class WorldMap {
                     else if fy <= 54 + 7 * sin(fx * 0.08 + 2) + 3 * sin(fx * 0.29) { t = .water(.southSea) }
                     else { t = .water(.midSea) }
                 }
-                // Frostholm Isle (snowy, in the Frost Sea) and Turtle Cay (palms, in the Turquoise Shallows)
+                // Frostholm Isle (snowy, in the Frost Sea) and Turtle Cove (palms, in the Turquoise Shallows)
                 let frost = isleEll("frost", fx, fy)
                 if frost <= 1 { t = frost <= 0.6 ? .grass : .sand }
                 if ell(fx, fy, 314, 163, 5.5, 3.5) <= 1 { t = .water(.frostPond) }
@@ -464,7 +464,7 @@ final class WorldMap {
     /// Named offshore fishing zones (for the big map).
     var zones: [(String, CGPoint)] {
         [("KELP FOREST", center(205, 40)), ("ABYSSAL TRENCH", center(258, 160)), ("PARADISE ISLE", center(236, 109)),
-         ("FROSTHOLM ISLE", center(322, 182)), ("TURTLE CAY", center(322, 42)), ("GULL ROCK", center(324, 109))]
+         ("FROSTHOLM ISLE", center(322, 182)), ("TURTLE COVE", center(322, 42)), ("GULL ROCK", center(324, 109))]
     }
 
     /// School spots for every body of water. Open water is preferred; narrow streams and pools use whatever water they have.

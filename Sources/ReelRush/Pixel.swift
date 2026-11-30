@@ -582,6 +582,15 @@ enum Icons {
 
 // MARK: - Input base scene
 
+/// How many of a stack to sell or move: 0 means the whole stack; Q/E change it by 1 (10 with Shift).
+func stepAmount(_ amount: Int, of count: Int, up: Bool) -> Int {
+    guard count > 0 else { return 0 }
+    let step = NSEvent.modifierFlags.contains(.shift) ? 10 : 1
+    let cur = amount == 0 ? count : min(amount, count)
+    return max(1, min(count, cur + (up ? step : -step)))
+}
+func chosenAmount(_ amount: Int, of count: Int) -> Int { amount == 0 ? count : min(amount, count) }
+
 enum Key {
     static let space: UInt16 = 49, esc: UInt16 = 53, ret: UInt16 = 36, enter: UInt16 = 76, tab: UInt16 = 48
     static let left: UInt16 = 123, right: UInt16 = 124, down: UInt16 = 125, up: UInt16 = 126
