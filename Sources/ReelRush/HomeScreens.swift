@@ -84,7 +84,7 @@ final class HouseScene: BaseScene {
             c.position = CGPoint(x: cx * P, y: cy * P)
             c.zPosition = 3
             addChild(c)
-            furniture.append(Furniture(name: "chest", rect: CGRect(x: cx, y: cy, width: 16, height: 12), action: "SPACE: OPEN CHESTS"))
+            furniture.append(Furniture(name: "chest\(i)", rect: CGRect(x: cx, y: cy, width: 16, height: 12), action: "SPACE: OPEN CHEST \(i + 1)"))
         }
         let stoveSprite = place("stove", 20, 40, z: 3)
         stoveSprite.setPixelTexture(PropArt.stove(lit: save.stoveLit), scale: P)
@@ -314,8 +314,8 @@ final class HouseScene: BaseScene {
             Sound.play("Hero", volume: 0.35)
             say("THE STOVE IS LIT! COOK FISH WITH TIMBER.")
             Game.shared.showHouse()
-        case "chest":
-            Game.shared.showStorage(.chest)
+        case let n where n.hasPrefix("chest"):
+            Game.shared.showStorage(.chest, chest: Int(n.dropFirst(5)) ?? 0)
         case "fridge":
             Game.shared.showStorage(.fridge)
         case "freezer":
@@ -411,14 +411,18 @@ final class StorageScene: BaseScene {
     }
 
     let kind: StorageKind
+    /// Which chest this is (each chest has its own contents).
+    let chestIndex: Int
     private var column = 0
     private var row = [0, 0]
     private let content = SKNode()
     private let feedback = inkLabel("", scale: 3)
     private var built = false
 
-    init(kind: StorageKind) {
+    init(kind: StorageKind, chest: Int = 0) {
         self.kind = kind
+        self.chestIndex = chest
+        Game.shared.save.syncChestBoxes()
         super.init(size: Game.sceneSize)
     }
 
@@ -426,7 +430,7 @@ final class StorageScene: BaseScene {
 
     private var title: String {
         switch kind {
-        case .chest: return "STORAGE CHESTS"
+        case .chest: return "STORAGE CHEST \(chestIndex + 1)"
         case .fridge: return "FRIDGE"
         case .freezer: return "FREEZER"
         }
@@ -483,7 +487,7 @@ final class StorageScene: BaseScene {
 
     private func lists(_ s: SaveData) -> [[Entry]] {
         switch kind {
-        case .chest: return [fishEntries(s.cooler, s) + itemEntries(s.items, s, produceOnly: false), fishEntries(s.chest, s) + itemEntries(s.chestItems, s, produceOnly: false)]
+        case .chest: return [fishEntries(s.cooler, s) + itemEntries(s.items, s, produceOnly: false), fishEntries(s.chestBoxes[chestIndex].fish, s) + itemEntries(s.chestBoxes[chestIndex].items, s, produceOnly: false)]
         case .fridge: return [fishEntries(s.cooler, s) + itemEntries(s.items, s), fishEntries(s.fridgeFish, s) + itemEntries(s.fridgeItems, s)]
         case .freezer: return [fishEntries(s.cooler, s), fishEntries(s.freezer, s)]
         }
@@ -491,7 +495,7 @@ final class StorageScene: BaseScene {
 
     private func capacityText(_ s: SaveData) -> String {
         switch kind {
-        case .chest: return "CHESTS \(s.chestUsed)/\(s.chestCapacity)"
+        case .chest: return "CHEST \(chestIndex + 1)  \(s.chestBoxes[chestIndex].used)/\(SaveData.chestSize)"
         case .fridge: return "FRIDGE \(s.fridgeUsed)/\(SaveData.fridgeSize)"
         case .freezer: return "FREEZER\(s.freezers > 1 ? "S" : "") \(s.freezer.count)/\(s.freezerCapacity)"
         }
@@ -544,7 +548,7 @@ final class StorageScene: BaseScene {
     private func room(_ s: SaveData, toStorage: Bool, fish: Bool, id: String) -> Int {
         if !toStorage { return fish ? s.coolerCapacity - s.cooler.count : s.bagRoom(id) }
         switch kind {
-        case .chest: return fish ? s.chestCapacity - s.chestUsed : s.chestRoom(id)
+        case .chest: return fish ? SaveData.chestSize - s.chestBoxes[chestIndex].used : s.chestRoom(chestIndex, id)
         case .fridge: return SaveData.fridgeSize - s.fridgeUsed
         case .freezer: return s.freezerCapacity - s.freezer.count
         }
@@ -563,8 +567,8 @@ final class StorageScene: BaseScene {
             if e.isFish {
                 var src: [CaughtFish], dst: [CaughtFish]
                 switch (kind, toStorage) {
-                case (.chest, true): src = game.save.cooler; dst = game.save.chest
-                case (.chest, false): src = game.save.chest; dst = game.save.cooler
+                case (.chest, true): src = game.save.cooler; dst = game.save.chestBoxes[chestIndex].fish
+                case (.chest, false): src = game.save.chestBoxes[chestIndex].fish; dst = game.save.cooler
                 case (.fridge, true): src = game.save.cooler; dst = game.save.fridgeFish
                 case (.fridge, false): src = game.save.fridgeFish; dst = game.save.cooler
                 case (.freezer, true): src = game.save.cooler; dst = game.save.freezer
@@ -573,8 +577,8 @@ final class StorageScene: BaseScene {
                 var kept: [CaughtFish] = []
                 for c in src { if c.id == e.id && space > 0 { dst.append(c); space -= 1; moved += 1 } else { kept.append(c) } }
                 switch (kind, toStorage) {
-                case (.chest, true): game.save.cooler = kept; game.save.chest = dst
-                case (.chest, false): game.save.chest = kept; game.save.cooler = dst
+                case (.chest, true): game.save.cooler = kept; game.save.chestBoxes[chestIndex].fish = dst
+                case (.chest, false): game.save.chestBoxes[chestIndex].fish = kept; game.save.cooler = dst
                 case (.fridge, true): game.save.cooler = kept; game.save.fridgeFish = dst
                 case (.fridge, false): game.save.fridgeFish = kept; game.save.cooler = dst
                 case (.freezer, true): game.save.cooler = kept; game.save.freezer = dst
@@ -582,7 +586,7 @@ final class StorageScene: BaseScene {
                 }
             } else {
                 let n = min(space, e.count)
-                var store = kind == .chest ? game.save.chestItems : game.save.fridgeItems
+                var store = kind == .chest ? game.save.chestBoxes[chestIndex].items : game.save.fridgeItems
                 if toStorage {
                     game.save.take(e.id, n)
                     store[e.id, default: 0] += n
@@ -591,7 +595,7 @@ final class StorageScene: BaseScene {
                     if store[e.id] == 0 { store[e.id] = nil }
                     game.save.add(e.id, n)
                 }
-                if kind == .chest { game.save.chestItems = store } else { game.save.fridgeItems = store }
+                if kind == .chest { game.save.chestBoxes[chestIndex].items = store } else { game.save.fridgeItems = store }
                 moved += n
             }
         }

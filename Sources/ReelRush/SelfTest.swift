@@ -140,15 +140,23 @@ func runSelfTests() -> Int32 {
     expect(abs(s.gasNeeded.car - 8) < 1e-9, "8 gallons to refill a 16 gal pickup from half")
 
     // Save round trip, including old saves
-    s = SaveData(); s.freezers = 3; s.bagBooks = ["lake"]; s.chestItems = ["iron": 4]; s.garageBuilt = true
+    s = SaveData(); s.freezers = 3; s.bagBooks = ["lake"]; s.chestBoxes[1].items = ["iron": 4]; s.garageBuilt = true
     if let d = try? JSONEncoder().encode(s), let back = try? JSONDecoder().decode(SaveData.self, from: d) {
-        expect(back.freezers == 3 && back.bagBooks == ["lake"] && back.chestItems["iron"] == 4 && back.garageBuilt, "save round trip keeps new fields")
+        expect(back.freezers == 3 && back.bagBooks == ["lake"] && back.chestBoxes[1].items["iron"] == 4 && back.chestBoxes[0].items.isEmpty && back.garageBuilt, "save round trip keeps new fields")
     } else { expect(false, "save encodes and decodes") }
     let legacy = #"{"coins":5,"hasFreezer":true,"day":30}"#.data(using: .utf8)!
     if let old = try? JSONDecoder().decode(SaveData.self, from: legacy) {
         expect(old.freezers == 1, "old hasFreezer save becomes 1 freezer")
         expect(old.hasLicense(.fishing), "old saves get a starter fishing license")
     } else { expect(false, "old save decodes") }
+    // Old saves had one shared chest pile: it's shared out across the chests, nothing lost
+    let fishJSON = (0..<50).map { _ in #"{"id":"cod","size":50,"value":18,"fresh":1}"# }.joined(separator: ",")
+    let shared = #"{"chests":3,"chest":["# + fishJSON + #"],"chestItems":{"timber":150,"iron":5}}"#
+    if let old = try? JSONDecoder().decode(SaveData.self, from: shared.data(using: .utf8)!) {
+        expect(old.chestBoxes.count == 3 && old.chest.count == 50, "shared chest fish split across chests (\(old.chestBoxes.map(\.used)))")
+        expect(old.chestBoxes.reduce(0) { $0 + ($1.items["timber"] ?? 0) } == 150 && old.chestBoxes.reduce(0) { $0 + ($1.items["iron"] ?? 0) } == 5, "shared chest items kept")
+        expect(old.chestBoxes.allSatisfy { $0.used <= SaveData.chestSize }, "no chest is over-full after splitting")
+    } else { expect(false, "shared-chest save decodes") }
 
     // World: every door, sign and the board can be reached on foot from home
     let w = WorldMap()

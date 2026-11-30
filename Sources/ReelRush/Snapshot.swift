@@ -111,7 +111,7 @@ func runSnapshots(view: SKView, dir: String) {
         present(InventoryScene(returnTo: nil))
     }))
     steps.append(("51_book_from_bag", { present(BookScene.carried(open: "stream", returnTo: nil)) }))
-    steps.append(("52_chest_items", { game.save.chestItems = ["iron": 20, "timber": 99]; present(StorageScene(kind: .chest)) }))
+    steps.append(("52_chest_items", { game.save.chestBoxes[1].items = ["iron": 20, "timber": 99]; present(StorageScene(kind: .chest, chest: 1)) }))
     steps.append(("53_hardware_backpack", { present(ShopScene(kind: .hardware)); (view.scene as? ShopScene)?.keyPressed(Key.two) }))
     steps.append(("54_town_south", {
         present(game.mapScene)

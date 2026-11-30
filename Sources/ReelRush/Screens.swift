@@ -808,6 +808,7 @@ final class ShopScene: BaseScene {
                 guard game.save.coins >= 300 else { return ("NEED \(300 - game.save.coins)G MORE!", false) }
                 game.save.coins -= 300
                 game.save.chests += 1
+                game.save.syncChestBoxes()
                 return ("A NEW CHEST WAS DELIVERED TO YOUR HOUSE!", true)
             }]
         default:
@@ -1074,7 +1075,7 @@ final class ShopScene: BaseScene {
                 }
             }
             switch fishSource {
-            case 1: take(&game.save.chest)
+            case 1: for b in game.save.chestBoxes.indices { take(&game.save.chestBoxes[b].fish) }
             case 2: take(&game.save.fridgeFish)
             case 3: take(&game.save.freezer)
             default: take(&game.save.cooler)

@@ -185,7 +185,7 @@ final class SmokehouseScene: BaseScene {
             f.smoked = true
             f.fresh = 1
             if game.save.cooler.count < game.save.coolerCapacity { game.save.cooler.append(f); moved += 1 }
-            else if game.save.chestUsed < game.save.chestCapacity { game.save.chest.append(f); chested += 1 }
+            else if let b = game.save.chestWithRoom { game.save.chestBoxes[b].fish.append(f); chested += 1 }
             else { break }
         }
         game.save.smoker.removeFirst(moved + chested)

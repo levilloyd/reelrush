@@ -68,7 +68,7 @@ final class Game {
         showMap()
     }
     func showHouse() { present(HouseScene(size: Game.sceneSize)) }
-    func showStorage(_ kind: StorageKind) { present(StorageScene(kind: kind)) }
+    func showStorage(_ kind: StorageKind, chest: Int = 0) { present(StorageScene(kind: kind, chest: chest)) }
     func showBoard() { present(BoardScene(size: Game.sceneSize)) }
     func showGear(_ slot: Slot, fromHouse: Bool = false) {
         let tab = GearScene.Tab(rawValue: Slot.allCases.firstIndex(of: slot) ?? 0) ?? .lure

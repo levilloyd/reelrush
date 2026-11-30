@@ -1095,6 +1095,14 @@ struct CaughtFish: Codable {
     }
 }
 
+/// One storage chest in the house: its own fish and its own items.
+struct ChestBox: Codable {
+    var fish: [CaughtFish] = []
+    var items: [String: Int] = [:]
+    /// Slots in use: one per fish, one per stack of items.
+    var used: Int { fish.count + items.values.reduce(0) { $0 + SaveData.slots($1) } }
+}
+
 struct SaveData: Codable {
     var coins = 0
     var rodLevel = 0          // equipped rod index
@@ -1130,7 +1138,8 @@ struct SaveData: Codable {
     var bait: [String: Int] = [:]
     var hairIdx = 0
     var skinIdx = 0
-    var chest: [CaughtFish] = []
+    /// Each chest keeps its own contents (one box per chest).
+    var chestBoxes: [ChestBox] = [ChestBox(), ChestBox()]
     var chests = 2
     var trophies: [String] = []
     var comp: ActiveComp?
@@ -1189,8 +1198,6 @@ struct SaveData: Codable {
     var boatUpgrades: [String] = []
     /// Fishing books (habitat raw values) carried in the backpack.
     var bagBooks: [String] = []
-    /// Non-fish things kept in the storage chests (timber, ore, food...).
-    var chestItems: [String: Int] = [:]
     /// License id -> the first day it is no longer valid. New games get a free 2-week fishing license.
     var licenses: [String: Int] = [License.fishing.rawValue: 15]
     /// Vehicle id (car or boat) -> tank level 0...1. Missing means full.
@@ -1222,7 +1229,6 @@ struct SaveData: Codable {
         bait = try c.decodeIfPresent([String: Int].self, forKey: .bait) ?? [:]
         hairIdx = try c.decodeIfPresent(Int.self, forKey: .hairIdx) ?? 0
         skinIdx = try c.decodeIfPresent(Int.self, forKey: .skinIdx) ?? 0
-        chest = try c.decodeIfPresent([CaughtFish].self, forKey: .chest) ?? []
         chests = try c.decodeIfPresent(Int.self, forKey: .chests) ?? 2
         trophies = try c.decodeIfPresent([String].self, forKey: .trophies) ?? []
         comp = try? c.decodeIfPresent(ActiveComp.self, forKey: .comp)
@@ -1266,6 +1272,12 @@ struct SaveData: Codable {
         freezer = try c.decodeIfPresent([CaughtFish].self, forKey: .freezer) ?? []
         hasFridge = try c.decodeIfPresent(Bool.self, forKey: .hasFridge) ?? false
         let legacy = try decoder.container(keyedBy: LegacyKeys.self)
+        if let boxes = try c.decodeIfPresent([ChestBox].self, forKey: .chestBoxes) {
+            chestBoxes = boxes
+        } else {
+            migrateSharedChests(fish: try legacy.decodeIfPresent([CaughtFish].self, forKey: .chest) ?? [],
+                                items: try legacy.decodeIfPresent([String: Int].self, forKey: .chestItems) ?? [:])
+        }
         freezers = try c.decodeIfPresent(Int.self, forKey: .freezers) ?? ((try legacy.decodeIfPresent(Bool.self, forKey: .hasFreezer)) == true ? 1 : 0)
         licenses = try c.decodeIfPresent([String: Int].self, forKey: .licenses) ?? [License.fishing.rawValue: day + 14]
         fuel = try c.decodeIfPresent([String: Double].self, forKey: .fuel) ?? [:]
@@ -1291,7 +1303,6 @@ struct SaveData: Codable {
         dogDigDay = try c.decodeIfPresent(Int.self, forKey: .dogDigDay) ?? 0
         boatUpgrades = try c.decodeIfPresent([String].self, forKey: .boatUpgrades) ?? []
         bagBooks = try c.decodeIfPresent([String].self, forKey: .bagBooks) ?? []
-        chestItems = try c.decodeIfPresent([String: Int].self, forKey: .chestItems) ?? [:]
     }
 
     // MARK: Licenses & gas
@@ -1343,7 +1354,31 @@ struct SaveData: Codable {
         return paid
     }
 
-    private enum LegacyKeys: String, CodingKey { case hasFreezer }
+    private enum LegacyKeys: String, CodingKey { case hasFreezer, chest, chestItems }
+
+    /// Older saves kept one shared pile for all chests: share it out, filling chest 1 first, then chest 2...
+    private mutating func migrateSharedChests(fish: [CaughtFish], items: [String: Int]) {
+        chestBoxes = Array(repeating: ChestBox(), count: max(1, chests))
+        var b = 0
+        for f in fish {
+            while b < chestBoxes.count - 1 && chestBoxes[b].used >= Self.chestSize { b += 1 }
+            chestBoxes[b].fish.append(f)
+        }
+        for (id, n) in items.sorted(by: { $0.key < $1.key }) {
+            var left = n
+            while left > 0 {
+                while b < chestBoxes.count - 1 && chestBoxes[b].used >= Self.chestSize { b += 1 }
+                let take = b == chestBoxes.count - 1 ? left : min(left, Self.stackSize)
+                chestBoxes[b].items[id, default: 0] += take
+                left -= take
+            }
+        }
+    }
+
+    /// Keeps one box per chest owned.
+    mutating func syncChestBoxes() {
+        while chestBoxes.count < chests { chestBoxes.append(ChestBox()) }
+    }
 
     var hasFreezer: Bool { freezers > 0 }
     var freezerCapacity: Int { freezers * Self.freezerSize }
@@ -1396,6 +1431,10 @@ struct SaveData: Codable {
     func hearts(_ id: String) -> Int { min(10, (friendship[id] ?? 0) / 5) }
     var coolerFull: Bool { cooler.count >= coolerCapacity }
     var chestCapacity: Int { chests * Self.chestSize }
+    /// Every fish in every chest (read-only; each chest's contents live in `chestBoxes`).
+    var chest: [CaughtFish] { chestBoxes.flatMap(\.fish) }
+    /// Room for one more fish in some chest: the first chest with a free slot.
+    var chestWithRoom: Int? { chestBoxes.firstIndex { $0.used < Self.chestSize } }
     var speciesCaught: Int { records.values.filter { $0.count > 0 }.count }
     var season: Season { GameCalendar.season(day) }
 
@@ -1478,7 +1517,7 @@ struct SaveData: Codable {
         }
         // Spoilage: coolers/chests age fish fast, fridges slowly, freezers not at all.
         cooler = cooler.map { $0.aged(0.06, floor: 0.4) }
-        chest = chest.map { $0.aged(0.06, floor: 0.4) }
+        for i in chestBoxes.indices { chestBoxes[i].fish = chestBoxes[i].fish.map { $0.aged(0.06, floor: 0.4) } }
         fridgeFish = fridgeFish.map { $0.aged(0.015, floor: 0.7) }
         spoiledToday = 0
         for (id, n) in items where id.hasPrefix("crop.") {
@@ -1568,8 +1607,13 @@ struct SaveData: Codable {
     private static func room(have: Int, free: Int) -> Int { (have % stackSize == 0 ? 0 : stackSize - have % stackSize) + free * stackSize }
     func bagRoom(_ id: String) -> Int { Self.room(have: count(id), free: bagFree) }
 
-    var chestUsed: Int { chest.count + chestItems.values.reduce(0) { $0 + Self.slots($1) } }
-    func chestRoom(_ id: String) -> Int { Self.room(have: chestItems[id] ?? 0, free: max(0, chestCapacity - chestUsed)) }
+    var chestUsed: Int { chestBoxes.reduce(0) { $0 + $1.used } }
+    /// How many more of `id` fit in one particular chest.
+    func chestRoom(_ i: Int, _ id: String) -> Int {
+        guard chestBoxes.indices.contains(i) else { return 0 }
+        let b = chestBoxes[i]
+        return Self.room(have: b.items[id] ?? 0, free: max(0, Self.chestSize - b.used))
+    }
 
     /// Puts items in the backpack, as many as fit. Returns how many went in.
     @discardableResult
@@ -1606,17 +1650,14 @@ struct SaveData: Codable {
         let have = id.map { fishCount($0) } ?? anyFishCount
         guard have >= n else { return false }
         var left = n
-        for src in 0..<4 where left > 0 {
-            var list = [cooler, chest, fridgeFish, freezer][src]
+        func takeFrom(_ list: inout [CaughtFish]) {
             let idx = list.indices.filter { id == nil || list[$0].id == id }.sorted { list[$0].value < list[$1].value }
             for i in idx.prefix(left).sorted(by: >) { list.remove(at: i); left -= 1 }
-            switch src {
-            case 0: cooler = list
-            case 1: chest = list
-            case 2: fridgeFish = list
-            default: freezer = list
-            }
         }
+        takeFrom(&cooler)
+        for b in chestBoxes.indices where left > 0 { takeFrom(&chestBoxes[b].fish) }
+        if left > 0 { takeFrom(&fridgeFish) }
+        if left > 0 { takeFrom(&freezer) }
         return true
     }
 
