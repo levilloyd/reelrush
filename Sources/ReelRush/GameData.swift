@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Habitats
 
 enum Habitat: String, CaseIterable, Codable {
-    case pond, lake, river, stream, swamp, ocean, lagoon, deepSea, alpine, cavern, waterfall, hotspring, kelp, trench, atoll, northSea, southSea, mirrorLake, midSea
+    case pond, lake, river, stream, swamp, ocean, lagoon, deepSea, alpine, cavern, waterfall, hotspring, kelp, trench, atoll, northSea, southSea, mirrorLake, midSea, frostPond, tidePool, mangrove
 
     var displayName: String {
         switch self {
@@ -26,6 +26,9 @@ enum Habitat: String, CaseIterable, Codable {
         case .southSea: return "Warm Sea"
         case .mirrorLake: return "Lake"
         case .midSea: return "Temperate Sea"
+        case .frostPond: return "Island Pool"
+        case .tidePool: return "Tide Pools"
+        case .mangrove: return "Mangrove Lagoon"
         }
     }
 
@@ -50,6 +53,9 @@ enum Habitat: String, CaseIterable, Codable {
         case .southSea: return "Turquoise Shallows"
         case .mirrorLake: return "Mirror Lake"
         case .midSea: return "Driftwood Banks"
+        case .frostPond: return "Frostholm Pool"
+        case .tidePool: return "Gull Rock Pools"
+        case .mangrove: return "Turtle Cay Mangroves"
         }
     }
 
@@ -74,16 +80,19 @@ enum Habitat: String, CaseIterable, Codable {
         case .southSea: return PColor(0x2AB8C8)
         case .mirrorLake: return PColor(0x4A9AC8)
         case .midSea: return PColor(0x2A6AA0)
+        case .frostPond: return PColor(0x6AB8D8)
+        case .tidePool: return PColor(0x3A8AA8)
+        case .mangrove: return PColor(0x4A8A6A)
         }
     }
 
     var isFresh: Bool { Habitat.fresh.contains(self) }
-    static let fresh: Set<Habitat> = [.pond, .lake, .river, .stream, .swamp, .alpine, .waterfall, .hotspring, .mirrorLake]
-    static let salt: Set<Habitat> = [.ocean, .lagoon, .deepSea, .kelp, .trench, .atoll, .northSea, .southSea, .midSea]
+    static let fresh: Set<Habitat> = [.pond, .lake, .river, .stream, .swamp, .alpine, .waterfall, .hotspring, .mirrorLake, .frostPond]
+    static let salt: Set<Habitat> = [.ocean, .lagoon, .deepSea, .kelp, .trench, .atoll, .northSea, .southSea, .midSea, .tidePool, .mangrove]
     /// Open-sea zones only a boat can reach.
     static let offshore: Set<Habitat> = [.kelp, .trench]
     /// Waters you fish from an island you have to sail to.
-    static let islandOnly: Set<Habitat> = [.atoll, .northSea, .southSea, .midSea]
+    static let islandOnly: Set<Habitat> = [.atoll, .northSea, .southSea, .midSea, .frostPond, .tidePool, .mangrove]
     /// Protected water: the rangers only let trusted anglers fish here.
     static let protected: Set<Habitat> = [.mirrorLake]
 }
@@ -468,6 +477,32 @@ struct FishSpecies {
         f("bonito", "Atlantic Bonito", .midSea, .uncommon, 40...75, 45, 0.55, .darter, .normal, .stripes, 0x2A4A7A, 0xE8ECF2, 0x1A2A4A, .dawnDusk, "SF"),
         f("porbeagle", "Porbeagle", .midSea, .rare, 150...250, 260, 0.82, .darter, .shark, .plain, 0x4A5A6A, 0xEEF0F2, 0x2A3A4A, .night, "FW"),
         f("opah", "Opah", .midSea, .legendary, 100...150, 1100, 0.94, .floater, .round, .spots, 0xC83A4A, 0xF0B0B8, 0xE84A3A, .day, "PSFW"),
+        // Frostholm Pool (cold fresh water on Frostholm Isle)
+        f("dollyvarden", "Dolly Varden", .frostPond, .common, 25...50, 14, 0.28, .darter, .normal, .spots, 0x5A6A5A, 0xF0C8A8, 0xE84A3A, .dawnDusk, "PSFW"),
+        f("broadwhitefish", "Broad Whitefish", .frostPond, .common, 35...60, 12, 0.22, .smooth, .normal, .plain, 0xB8C0C8, 0xF0F4F8, 0x6A7A88, .allDay, "PFW"),
+        f("stickleback", "Ninespine Stickleback", .frostPond, .common, 5...8, 6, 0.12, .darter, .long, .spots, 0x6A7A4A, 0xD8D0A0, 0x3A4A2A, .day, "PSFW"),
+        f("blackfish", "Alaska Blackfish", .frostPond, .uncommon, 10...20, 32, 0.42, .sinker, .normal, .spots, 0x3A3A2A, 0x8A7A5A, 0x2A2A1A, .night, "FW"),
+        f("inconnu", "Inconnu", .frostPond, .uncommon, 60...110, 48, 0.55, .darter, .long, .plain, 0xA8B0B8, 0xF0F4F8, 0x5A6A78, .dawnDusk, "SF"),
+        f("beringcisco", "Bering Cisco", .frostPond, .rare, 30...45, 110, 0.70, .smooth, .normal, .plain, 0x9AA8B8, 0xEEF2F6, 0x5A6878, .night, "FW"),
+        f("atlanticsalmon", "Atlantic Salmon", .frostPond, .legendary, 80...120, 1000, 0.94, .floater, .normal, .spots, 0x8A9AB0, 0xF0E8E8, 0x3A4A6A, .dawnDusk, "F"),
+        // Gull Rock tide pools
+        f("tidepoolsculpin", "Tidepool Sculpin", .tidePool, .common, 5...9, 8, 0.15, .sinker, .round, .spots, 0x8A6A4A, 0xD8C0A0, 0x5A3A2A, .allDay, "PSFW"),
+        f("clingfish", "Northern Clingfish", .tidePool, .common, 4...7, 9, 0.15, .sinker, .round, .plain, 0x7A5A3A, 0xC8A880, 0x4A3A2A, .day, "PSFW"),
+        f("gunnel", "Rock Gunnel", .tidePool, .common, 15...30, 10, 0.20, .smooth, .long, .spots, 0x8A5A3A, 0xD8B080, 0x4A2A1A, .allDay, "PSFW"),
+        f("prickleback", "Monkeyface Prickleback", .tidePool, .uncommon, 30...70, 42, 0.48, .sinker, .long, .plain, 0x5A4A3A, 0x9A8A6A, 0x3A2A1A, .night, "PSF"),
+        f("gruntsculpin", "Grunt Sculpin", .tidePool, .uncommon, 5...9, 50, 0.45, .floater, .round, .stripes, 0xE8B05A, 0xF8E0B0, 0x8A5A2A, .day, "SF"),
+        f("cabezon", "Cabezon", .tidePool, .rare, 40...90, 150, 0.74, .sinker, .normal, .spots, 0x6A5A3A, 0xA89A6A, 0x3A4A2A, .day, "FW"),
+        f("opaleye", "Opaleye", .tidePool, .rare, 25...60, 120, 0.70, .smooth, .tall, .plain, 0x4A6A4A, 0xA8B8A0, 0x2A4A3A, .day, "PS"),
+        f("wolfeel", "Wolf Eel", .tidePool, .legendary, 120...240, 950, 0.94, .sinker, .long, .spots, 0x7A7A70, 0xC8C8C0, 0x4A4A44, .night, "FW"),
+        // Turtle Cay mangroves
+        f("mangrovesnapper", "Mangrove Snapper", .mangrove, .common, 25...45, 15, 0.28, .darter, .normal, .plain, 0x8A5A4A, 0xE0C0A8, 0xC84A3A, .dawnDusk, "PSFW"),
+        f("checkeredpuffer", "Checkered Puffer", .mangrove, .common, 15...30, 12, 0.20, .floater, .round, .spots, 0x8A8A5A, 0xF0F0E0, 0x5A5A3A, .day, "PSFW"),
+        f("sheepsheadminnow", "Sheepshead Minnow", .mangrove, .common, 4...7, 6, 0.12, .darter, .round, .plain, 0x7A8A6A, 0xE8D0A0, 0x3A4A3A, .day, "PSFW"),
+        f("snook", "Common Snook", .mangrove, .uncommon, 50...100, 60, 0.58, .darter, .long, .plain, 0xC8C8B0, 0xF4F4E8, 0x2A2A2A, .dawnDusk, "SF"),
+        f("ladyfish", "Ladyfish", .mangrove, .uncommon, 40...70, 40, 0.52, .darter, .long, .plain, 0xC8D0D8, 0xF4F8FC, 0xE8C84A, .day, "PS"),
+        f("bonnethead", "Bonnethead Shark", .mangrove, .rare, 70...120, 160, 0.72, .smooth, .shark, .plain, 0x7A8A8A, 0xEEF0F0, 0x4A5A5A, .day, "SF"),
+        f("crevallejack", "Crevalle Jack", .mangrove, .rare, 50...100, 130, 0.76, .darter, .normal, .plain, 0x8A9A6A, 0xF0E8C8, 0xE8C83A, .dawnDusk, "PS"),
+        f("sawfish", "Smalltooth Sawfish", .mangrove, .legendary, 300...500, 1300, 0.96, .sinker, .sword, .plain, 0x6A6A5A, 0xE8E8E0, 0x4A4A3A, .night, "S"),
         // Mirror Lake (protected - ranger rank needed)
         f("cisco", "Cisco", .mirrorLake, .common, 20...40, 10, 0.18, .smooth, .normal, .plain, 0x8AA0B0, 0xEEF2F6, 0x5A6A7A, .allDay, "PFW"),
         f("whitebass", "White Bass", .mirrorLake, .common, 25...40, 12, 0.25, .darter, .normal, .stripes, 0xC8CCD0, 0xF4F4F4, 0x5A5A64, .dawnDusk, "PS"),
@@ -645,13 +680,13 @@ struct Rod {
         Rod(name: "Fly Rod", price: 900, barSize: 0.27, reelSpeed: 1.1, luck: 0.06, blurb: "Delicate casts for trout water.", color: 0x6AC85A,
             specialty: [.stream, .river, .alpine], specialtyLabel: "STREAMS, RIVERS & ALPINE"),
         Rod(name: "Surf Caster", price: 1100, barSize: 0.28, reelSpeed: 1.12, luck: 0.06, blurb: "Long casts past the breakers. Lands sharks!", color: 0x3AC8C8,
-            specialty: [.ocean, .lagoon, .southSea], specialtyLabel: "OCEAN, LAGOON & WARM SEA"),
+            specialty: [.ocean, .lagoon, .southSea, .tidePool, .mangrove], specialtyLabel: "OCEAN, LAGOON, WARM SEA & SHORES"),
         Rod(name: "Deep Sea Rod", price: 2400, barSize: 0.30, reelSpeed: 1.18, luck: 0.1, blurb: "Built to winch up giants - even sharks!", color: 0x2A3A8A,
             specialty: [.deepSea, .ocean, .northSea, .midSea], specialtyLabel: "DEEP, COLD & TEMPERATE SEAS"),
         Rod(name: "Bayou Baitcaster", price: 700, barSize: 0.27, reelSpeed: 1.1, luck: 0.05, blurb: "Hauls bass out of the weeds.", color: 0x7A8A3A,
             specialty: [.swamp, .pond, .lake, .mirrorLake], specialtyLabel: "SWAMP, POND & LAKES"),
         Rod(name: "Ice Rod", price: 1400, barSize: 0.28, reelSpeed: 1.12, luck: 0.07, blurb: "Short and stiff for cold, dark water.", color: 0xBFE8F5,
-            specialty: [.alpine, .cavern, .northSea], winter: true, specialtyLabel: "ALPINE, CAVERN, COLD SEA & ANY WINTER WATER"),
+            specialty: [.alpine, .cavern, .northSea, .frostPond], winter: true, specialtyLabel: "ALPINE, CAVERN, COLD SEA & ANY WINTER WATER"),
     ]
 }
 

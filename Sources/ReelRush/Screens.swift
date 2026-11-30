@@ -48,6 +48,9 @@ final class TitleScene: BaseScene {
         let credit = PixelLabel("DESIGNED BY HENRY LLOYD", scale: 3, color: PColor(0xFFD9A0), shadow: PColor(0x5A2A0A))
         credit.position = CGPoint(x: 640, y: 490)
         addChild(credit)
+        let version = PixelLabel(gameVersion, scale: 2, color: PColor(0xFFF4E0), shadow: PColor(0x14203A), align: .right)
+        version.position = CGPoint(x: 1260, y: 24)
+        addChild(version)
         let sub = PixelLabel("AN ARCADE FISHING ADVENTURE", scale: 4, color: PColor(0xFFF4E0), shadow: PColor(0x5A2A0A))
         sub.position = CGPoint(x: 640, y: 440)
         addChild(sub)
@@ -58,7 +61,7 @@ final class TitleScene: BaseScene {
         addChild(nameNode)
         buildSlots()
 
-        let controls = PixelLabel("←→: CHOOSE EXCURSION   SPACE: PLAY / NEW GAME   X: DELETE", scale: 2)
+        let controls = PixelLabel("←→: CHOOSE EXCURSION   SPACE: PLAY / NEW GAME   X: DELETE   H: HOW TO PLAY", scale: 2)
         controls.position = CGPoint(x: 640, y: 36)
         addChild(controls)
 
@@ -219,6 +222,7 @@ final class TitleScene: BaseScene {
             }
             buildSlots()
         case Key.space, Key.ret, Key.enter: start()
+        case Key.h: Game.shared.presentScene(HelpScene(returnTo: self))
         default: break
         }
     }

@@ -49,4 +49,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 
 codesign --force --deep -s - "$APP" >/dev/null 2>&1 || true
+
+# A zip that's ready to send to friends (see "Sharing" in the README)
+ZIP=build/ReelRush-v1.0.zip
+rm -f "$ZIP"
+ditto -c -k --keepParent "$APP" "$ZIP"
 echo "✓ Built $APP  —  run with: open $APP"
+echo "✓ Shareable copy: $ZIP"

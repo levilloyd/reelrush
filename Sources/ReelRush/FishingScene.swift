@@ -304,7 +304,7 @@ final class FishingScene: BaseScene {
             }
             var x = 64
             while x < W { pine(b, x, wy, 8 + Int(hrand(x, 10) * 10), tint(PColor(0x2A5A3A))); x += 6 + Int(hrand(x, 11) * 8) }
-        case .swamp:
+        case .swamp, .mangrove:
             b.rect(0, wy, W, 5, tint(PColor(0x4A5A34)))
             var x = 70
             while x < W {
@@ -337,7 +337,7 @@ final class FishingScene: BaseScene {
             b.polygon([(200, fy + 1), (238, fy + 1), (243, fy + 7), (195, fy + 7)], tint(PColor(0x2A3A55)))
             b.rect(212, wy + 7, 14, 6, tint(PColor(0x2A3A55)))
             b.rect(219, wy + 13, 2, 8, tint(PColor(0x2A3A55)))
-        case .alpine:
+        case .alpine, .frostPond:
             for (mx, mw, mh) in [(40.0, 160.0, 105.0), (160, 200, 115), (290, 170, 100)] {
                 let fy = Double(wy)
                 b.triangle((mx - mw / 2, fy), (mx, fy + mh), (mx + mw / 2, fy), tint(PColor(0x8A94A6)))
@@ -382,7 +382,7 @@ final class FishingScene: BaseScene {
             }
             b.ellipse(160, Double(wy), 40, 8, tint(PColor(0xE8EEF2)))
             for x in [146, 156, 170] { pine(b, x, wy + 4, 10, tint(PColor(0x3A5A4A))) }
-        case .midSea:
+        case .midSea, .tidePool:
             // Gull Rock and its lighthouse on the horizon
             let fy = Double(wy)
             b.polygon([(200, fy), (214, fy + 14), (250, fy + 18), (276, fy + 8), (290, fy)], tint(PColor(0x6E7480)))
@@ -482,11 +482,11 @@ final class FishingScene: BaseScene {
         } else {
             let body: PColor, cap: PColor, capHi: PColor
             switch habitat {
-            case .northSea: body = PColor(0x9AA8B4); cap = PColor(0xF2F6FA); capHi = PColor(0xFFFFFF)
+            case .northSea, .frostPond: body = PColor(0x9AA8B4); cap = PColor(0xF2F6FA); capHi = PColor(0xFFFFFF)
             case .stream, .cavern: body = PColor(0x6E7480); cap = PColor(0x8E95A3); capHi = PColor(0xAEB5C3)
             case .ocean, .lagoon, .atoll, .southSea: body = PColor(0xD8BC84); cap = PColor(0xEED7A1); capHi = PColor(0xF8E8BC)
-            case .waterfall, .hotspring, .midSea: body = PColor(0x6E7480); cap = PColor(0x8E95A3); capHi = PColor(0xAEB5C3)
-            case .swamp: body = PColor(0x5A4628); cap = PColor(0x5E6E34); capHi = PColor(0x7A8A44)
+            case .waterfall, .hotspring, .midSea, .tidePool: body = PColor(0x6E7480); cap = PColor(0x8E95A3); capHi = PColor(0xAEB5C3)
+            case .swamp, .mangrove: body = PColor(0x5A4628); cap = PColor(0x5E6E34); capHi = PColor(0x7A8A44)
             default: body = PColor(0x7A5A3A); cap = PColor(0x5FA83E); capHi = PColor(0x76C250)
             }
             let ft = Double(top), fw = Double(wy)

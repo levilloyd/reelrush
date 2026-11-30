@@ -117,18 +117,24 @@ final class WorldMap {
     private(set) var decor: [(DecorKind, CGPoint)] = []
     /// The season the ground is painted for (set before calling `texture`).
     var season: Season = .spring
+    /// The far islands: centre and radii in tiles.
+    static let isles: [String: (cx: Double, cy: Double, rx: Double, ry: Double)] = [
+        "frost": (322, 166, 20, 13), "gull": (324, 96, 15, 10), "cay": (322, 28, 18, 11), "paradise": (236, 95, 18, 12),
+    ]
+    func isleEll(_ name: String, _ x: Double, _ y: Double, grow: Double = 0) -> Double {
+        let i = Self.isles[name]!
+        return ell(x, y, i.cx, i.cy, i.rx + grow, i.ry + grow)
+    }
+
     /// Which far island a tile is on ("frost", "cay", "gull", "paradise"), if any.
     func island(_ x: Int, _ y: Int) -> String? {
         let fx = Double(x), fy = Double(y)
-        if ell(fx, fy, 320, 166, 15, 10) <= 1 { return "frost" }
-        if ell(fx, fy, 320, 27, 13, 8) <= 1 { return "cay" }
-        if ell(fx, fy, 322, 96, 10, 7) <= 1 { return "gull" }
-        if ell(fx, fy, 236, 95, 18, 12) <= 1 { return "paradise" }
+        for name in ["frost", "cay", "gull", "paradise"] where isleEll(name, fx, fy) <= 1 { return name }
         return nil
     }
 
     /// Frostholm Isle stays snowy all year.
-    func snowy(_ x: Int, _ y: Int) -> Bool { ell(Double(x), Double(y), 320, 166, 16, 11) <= 1 }
+    func snowy(_ x: Int, _ y: Int) -> Bool { isleEll("frost", Double(x), Double(y), grow: 1) <= 1 }
     private struct Palette { let base, light, dark, accent: PColor }
     private func grassPalette(_ x: Int, _ y: Int) -> Palette {
         switch snowy(x, y) ? .winter : season {
@@ -259,17 +265,21 @@ final class WorldMap {
                     else { t = .water(.midSea) }
                 }
                 // Frostholm Isle (snowy, in the Frost Sea) and Turtle Cay (palms, in the Turquoise Shallows)
-                let frost = ell(fx, fy, 320, 166, 15, 10)
-                if frost <= 1 { t = frost <= 0.55 ? .grass : .sand }
-                let gull = ell(fx, fy, 322, 96, 10, 7)
-                if gull <= 1 { t = gull <= 0.5 ? .grass : .sand }
-                let cay = ell(fx, fy, 320, 27, 13, 8)
+                let frost = isleEll("frost", fx, fy)
+                if frost <= 1 { t = frost <= 0.6 ? .grass : .sand }
+                if ell(fx, fy, 314, 163, 5.5, 3.5) <= 1 { t = .water(.frostPond) }
+                let gull = isleEll("gull", fx, fy)
+                if gull <= 1 { t = gull <= 0.55 ? .grass : .sand }
+                if ell(fx, fy, 331, 93, 3.5, 2.5) <= 1 || ell(fx, fy, 316, 92, 3, 2.2) <= 1 { t = .water(.tidePool) }
+                let cay = isleEll("cay", fx, fy)
                 if cay <= 1 { t = cay <= 0.5 ? .grass : .sand }
+                let mangrove = ell(fx, fy, 329, 31, 6, 4)
+                if mangrove <= 1 { t = .water(.mangrove) } else if mangrove <= 1.45 && cay <= 1 { t = .mud }
                 // Mirror Lake, protected by the rangers, between town and the highlands
                 let mirror = ell(fx, fy, 138, 136, 9, 6)
                 if mirror <= 1 { t = .water(.mirrorLake) } else if mirror <= 1.35 && t == .grass { t = .sand }
                 // Paradise Isle with its coral atoll
-                let isle = ell(fx, fy, 236, 95, 18, 12)
+                let isle = isleEll("paradise", fx, fy)
                 if isle <= 1 { t = isle <= 0.6 ? .grass : .sand }
                 if ell(fx, fy, 236, 97, 6.5, 3.5) <= 1 { t = .water(.atoll) }
                 // Northern highlands: Misty Falls (pool under a cliff) and Ember Springs
@@ -325,7 +335,8 @@ final class WorldMap {
             (.pond, 100, 105), (.lake, 30, 50), (.river, 92, 89), (.stream, 30, 122),
             (.swamp, 42, 16), (.ocean, 160, 120), (.lagoon, 150, 26), (.deepSea, Double(pierEnd), 89), (.alpine, 60, 130),
             (.waterfall, 122, 162), (.hotspring, 152, 165), (.atoll, 236, 93),
-            (.northSea, 320, 154), (.southSea, 320, 37), (.mirrorLake, 138, 128), (.midSea, 322, 88),
+            (.northSea, 322, 150), (.southSea, 322, 42), (.mirrorLake, 138, 128), (.midSea, 324, 84),
+            (.frostPond, 314, 159), (.tidePool, 331, 90), (.mangrove, 329, 26),
         ]
         signs = prefs.compactMap { findSign($0.0, $0.1, $0.2) }
 
@@ -424,13 +435,13 @@ final class WorldMap {
                 let fx = Double(x), fy = Double(y)
                 let edge = x < 3 || y < 2 || y > Self.rows - 4
                 var kind: TreeKind?
-                if ell(fx, fy, 320, 166, 15, 10) <= 1 {
-                    if roll < 0.16 { kind = .pine }
-                } else if ell(fx, fy, 322, 96, 10, 7) <= 1 {
-                    if roll < 0.12 { kind = variant < 3 ? .bush : .oak }
-                } else if ell(fx, fy, 320, 27, 13, 8) <= 1 {
-                    if roll < 0.14 { kind = .palm }
-                } else if ell(fx, fy, 236, 95, 18, 12) <= 1 {
+                if isleEll("frost", fx, fy) <= 1 {
+                    if roll < 0.14 { kind = .pine }
+                } else if isleEll("gull", fx, fy) <= 1 {
+                    if roll < 0.1 { kind = variant < 3 ? .bush : .oak }
+                } else if isleEll("cay", fx, fy) <= 1 {
+                    if roll < 0.12 { kind = t == .mud ? .bush : .palm }
+                } else if isleEll("paradise", fx, fy) <= 1 {
                     if roll < 0.12 { kind = .palm }
                 } else if t == .sand {
                     if ell(fx, fy, 150, 18, 17, 11) <= 1 && roll < 0.1 { kind = .palm }
@@ -453,7 +464,7 @@ final class WorldMap {
     /// Named offshore fishing zones (for the big map).
     var zones: [(String, CGPoint)] {
         [("KELP FOREST", center(205, 40)), ("ABYSSAL TRENCH", center(258, 160)), ("PARADISE ISLE", center(236, 109)),
-         ("FROSTHOLM ISLE", center(320, 178)), ("TURTLE CAY", center(320, 37)), ("GULL ROCK", center(322, 105))]
+         ("FROSTHOLM ISLE", center(322, 182)), ("TURTLE CAY", center(322, 42)), ("GULL ROCK", center(324, 109))]
     }
 
     /// School spots for every body of water. Open water is preferred; narrow streams and pools use whatever water they have.

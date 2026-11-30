@@ -8,6 +8,12 @@ A pixel-art arcade fishing game for macOS, built with Swift + SpriteKit. No Xcod
 open build/ReelRush.app
 ```
 
+## Sharing with friends
+`./build.sh` also makes `build/ReelRush-v1.0.zip`. Send that file. Your friend unzips it, then **right-click → Open** the app the first time (it isn't signed with a paid Apple developer certificate, so macOS asks once). After that it opens normally. Needs macOS 13 or newer.
+
+## Self-test
+`build/ReelRush --selftest` checks the game's rules (fish odds, bag, licenses, gas, saves, rods, recipes, music, events and the map) without opening a window.
+
 ## How to play
 **Title screen:** three save slots ("excursions"). Pick one, or start a new excursion and type your name. Press X twice to delete one.
 
@@ -15,7 +21,7 @@ A huge Stardew-style world (280×190 tiles): your **home, farm, boat shed and wo
 
 - **SPACE does the obvious thing** for whatever you're facing: fish, chop, till/plant/water/harvest, enter a door, talk.
 - **Energy:** working costs energy, 1.5× after 8 PM and 2× after midnight. Sleep or eat (backpack **I**) to recover.
-- **Fishing:** 152 species in 19 places.
+- **Fishing:** 175 species in 22 places.
   - Fish bite at realistic times, in their seasons and weather. Bigger fish fight harder. Fish slowly lose freshness unless refrigerated or frozen.
   - **Rods:** all-rounders (Twig → Legendary) plus specialists (Fly, Surf Caster, Deep Sea, Bayou Baitcaster, Ice) that are great in their waters and weaker elsewhere. Switch rods with **G** → ROD.
   - **Sharks:** eight sharks (Blacktip, Lemon, Leopard, Mako, Goblin, Whitetip, Tiger and the legendary Great White) roam the salt waters, but they only bite when a salt-water rod (Surf Caster or Deep Sea Rod) is equipped.
@@ -61,9 +67,10 @@ A huge Stardew-style world (280×190 tiles): your **home, farm, boat shed and wo
 - **Town stores:** Bait & Tackle · Boutique · Market · Hardware · Home Goods · Auto Shop. Villagers with a **!** pay extra for things they need (also on the Town Board's HELP WANTED tab).
 - **Keys:** arrows/WASD move · SPACE act · E boat · C car · Q seed · I backpack · G gear · J journal · M map · ESC back
 
-## Fishing places (152 species)
+## Fishing places (175 species)
 - **Land spots:** Mossy Pond · Pinecrest Lake · Willow River · Frostpeak Stream · Murky Marsh · Coral Bay · Sunset Lagoon · Glacier Tarn · **Misty Falls** (waterfall pool) and **Ember Springs** (hot spring) in the northern highlands · Crystal Cavern (in the mine).
 - **Deep-sea spots:** Deep Sea Pier (from the end of the pier) · **Kelp Forest** and **Abyssal Trench** far offshore (boat only, needs a Trawler or Yacht).
+- **Islands:** Frostholm Isle has the cold Frostholm Pool, Gull Rock has tide pools, and Turtle Cay has a mangrove lagoon - each with its own real species.
 - **Far seas (Trawler or Yacht):** cold **Frost Sea** around snowy Frostholm Isle in the north, temperate **Driftwood Banks** around Gull Rock in the middle, and the warm **Turquoise Shallows** around Turtle Cay in the south - each with its own real fish species.
 - **Paradise Isle:** a tropical island far out to sea.
   - Sail there (Trawler or Yacht), press **E** at the shore to go ashore, explore the palms and fish the **Coral Atoll** lagoon for rare fish only.

@@ -9,6 +9,8 @@ enum Shellfish {
         case .northSea: return [("shell.snowcrab", 50), ("shell.lobster", 25), ("shell.shrimp", 25)]
         case .southSea: return [("shell.spiny", 40), ("shell.shrimp", 40), ("shell.bluecrab", 20)]
         case .midSea: return [("shell.lobster", 35), ("shell.bluecrab", 30), ("shell.mussel", 35)]
+        case .tidePool: return [("shell.mussel", 50), ("shell.dungeness", 30), ("shell.shrimp", 20)]
+        case .mangrove: return [("shell.bluecrab", 50), ("shell.shrimp", 30), ("shell.mussel", 20)]
         case .ocean, .lagoon, .atoll, .deepSea, .kelp, .trench:
             return [("shell.bluecrab", 40), ("shell.dungeness", 25), ("shell.shrimp", 20), ("shell.mussel", 10), ("shell.lobster", 5)]
         default: return [("shell.crayfish", 85), ("shell.mussel", 15)]

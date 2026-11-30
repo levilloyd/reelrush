@@ -403,7 +403,10 @@ final class MapScene: BaseScene {
         xMarkSprite?.zPosition = 2
         bottleSprite = place(PropArt.bottle(), .bottle, dy: 8)
         bottleSprite?.run(.repeatForever(.sequence([.moveBy(x: 0, y: 3, duration: 0.9), .moveBy(x: 0, y: -3, duration: 0.9)])))
-        for (i, (x, y)) in [(309, 25), (325, 22), (329, 31), (312, 33)].enumerated() {
+        // Turtles wander the sandy rim of Turtle Cay
+        let cay = WorldMap.isles["cay"]!
+        let rim = [2.5, 3.4, 4.4, 5.6].map { a in (Int((cay.cx + cay.rx * 0.78 * cos(a)).rounded()), Int((cay.cy + cay.ry * 0.78 * sin(a)).rounded())) }
+        for (i, (x, y)) in rim.enumerated() {
             let t = SKSpriteNode()
             t.setPixelTexture(PropArt.turtle(0), scale: 2)
             t.position = world.center(x, y)
@@ -837,7 +840,7 @@ final class MapScene: BaseScene {
         fuelGauge.isHidden = true
         hud.addChild(fuelGauge)
 
-        let help = PixelLabel("SPACE: ACT  E: BOAT  C: CAR  Q: SEED  I: BAG  G: GEAR  J: JOURNAL  M: MAP  N: MUSIC  ESC: MENU", scale: 2, align: .left)
+        let help = PixelLabel("SPACE: ACT  E: BOAT  C: CAR  Q: SEED  I: BAG  G: GEAR  J: JOURNAL  M: MAP  N: MUSIC  H: HELP  ESC: MENU", scale: 2, align: .left)
         help.position = CGPoint(x: -628, y: -384)
         hud.addChild(help)
     }
@@ -2206,6 +2209,17 @@ final class MapScene: BaseScene {
     // MARK: Dialogue
 
     private func openDialog(_ n: NPCNode) {
+        if let e = TownLife.talkEvent(for: n.villager.id, save: Game.shared.save) {
+            Game.shared.save.heartEvents.append(e.key)
+            Game.shared.save.friendship[n.villager.id, default: 0] += 3
+            eventLines = e.lines
+            eventGift = e.gift
+            eventOpen = true
+            dialogName.text = n.villager.name.uppercased() + "  ·  \(Game.shared.save.hearts(n.villager.id)) HEARTS"
+            showEventLine()
+            Sound.play("Glass", volume: 0.4)
+            return
+        }
         talking = n
         let dx = player.position.x - n.position.x, dy = player.position.y - n.position.y
         n.dir = abs(dx) > abs(dy) ? (dx < 0 ? .left : .right) : (dy < 0 ? .down : .up)
@@ -2284,7 +2298,8 @@ final class MapScene: BaseScene {
             }
             let l = PixelLabel(text, scale: 2, color: color)
             let w = l.size.width + 14, h: CGFloat = 24
-            let tries: [CGPoint] = [(0, 18), (0, -18), (0, 36), (0, -36), (w / 2 + 8, 0), (-w / 2 - 8, 0), (w / 2 + 8, 22), (-w / 2 - 8, 22), (0, 54), (0, -54)]
+            let tries: [CGPoint] = [(0, 18), (0, -18), (0, 36), (0, -36), (w / 2 + 8, 0), (-w / 2 - 8, 0), (w / 2 + 8, 22), (-w / 2 - 8, 22),
+                                    (w / 2 + 8, -22), (-w / 2 - 8, -22), (0, 54), (0, -54), (0, 72), (0, -72), (w / 2 + 8, 44), (-w / 2 - 8, -44)]
                 .map { CGPoint(x: at.x + $0.0, y: at.y + $0.1) }
             let spot = tries.first { c in !taken.contains { $0.intersects(CGRect(x: c.x - w / 2, y: c.y - h / 2, width: w, height: h)) } } ?? tries[0]
             taken.append(CGRect(x: spot.x - w / 2, y: spot.y - h / 2, width: w, height: h))
@@ -2559,6 +2574,8 @@ final class MapScene: BaseScene {
             if nearFuelDock { fillUp(car: false, boat: true) }
         case Key.t:
             if inBoat { toggleTrolling() }
+        case Key.h:
+            Game.shared.presentScene(HelpScene(returnTo: self))
         case Key.n:
             Music.shared.toggle()
             toast(Music.shared.enabled ? "MUSIC ON" : "MUSIC OFF")

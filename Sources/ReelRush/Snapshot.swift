@@ -177,6 +177,18 @@ func runSnapshots(view: SKView, dir: String) {
     steps.append(("74_smokehouse", { game.save.cooler = [CaughtFish(id: "cod", size: 60, value: 18), CaughtFish(id: "salmon", size: 90, value: 95)]; present(SmokehouseScene(size: Game.sceneSize)) }))
     steps.append(("75_stove_recipes", { game.save.stoveLit = true; present(CraftScene(station: .stove)) }))
 
+    steps.append(("76_help_controls", { present(HelpScene(returnTo: nil)) }))
+    steps.append(("77_help_start", { (view.scene as? HelpScene)?.keyPressed(Key.right) }))
+    steps.append(("78_frostholm_pool", {
+        game.save.day = 45; setTime(11, .snow)
+        present(game.mapScene)
+        game.mapScene.debugWalk(to: game.mapScene.world.center(314, 158), facing: .up)
+    }))
+    steps.append(("79_gull_rock_pools", { game.save.day = 20; setTime(11, .sunny); game.mapScene.debugWalk(to: game.mapScene.world.center(326, 92), facing: .right) }))
+    steps.append(("80_turtle_cay_mangroves", { game.mapScene.debugWalk(to: game.mapScene.world.center(324, 27), facing: .right) }))
+    steps.append(("81_fish_mangrove", { present(FishingScene(habitat: .mangrove, boat: nil, school: false)) }))
+    steps.append(("82_bigmap_islands", { present(game.mapScene); game.mapScene.keyPressed(Key.m) }))
+
     func run(_ i: Int) {
         guard i < steps.count else { NSApp.terminate(nil); return }
         steps[i].1()

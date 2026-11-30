@@ -217,6 +217,7 @@ final class MineScene: BaseScene {
         let dt = lastTime == 0 ? 0 : min(1.0 / 30, currentTime - lastTime)
         lastTime = currentTime
         if Game.shared.save.advance(seconds: dt) { Game.shared.save.persist() }
+        pickUpDrops()
         var ix: CGFloat = 0, iy: CGFloat = 0
         if isDown(Key.left, Key.a) { ix -= 1 }
         if isDown(Key.right, Key.d) { ix += 1 }
@@ -285,10 +286,13 @@ final class MineScene: BaseScene {
         rocks[idx(x, y)] = nil
         r.sprite.run(.sequence([.group([.scale(to: 0.3, duration: 0.15), .fadeOut(withDuration: 0.15)]), .removeFromParent()]))
         var gained: [(String, Int)] = []
+        var leftover: [(String, Int)] = []
         let s = Game.shared
         func give(_ id: String, _ n: Int) {
             let bonus = id != "stone" && Double.random(in: 0...1) < Double(pick) * 0.1 ? 1 : 0
-            s.save.add(id, n + bonus)
+            let got = s.save.add(id, n + bonus)
+            _ = SaveData.takeOverflow()
+            if got < n + bonus { leftover.append((id, n + bonus - got)) }
             gained.append((id, n + bonus))
         }
         switch r.kind {
@@ -303,8 +307,8 @@ final class MineScene: BaseScene {
         case .gem: give(r.gem, 1)
         }
         let text = gained.map { "+\($0.1) \(Good.byID[$0.0]!.name.uppercased())" }.joined(separator: "  ")
-        let lost = SaveData.takeOverflow()
-        say(lost > 0 ? text + "\nYOUR BAG IS FULL! \(lost) LEFT BEHIND" : text)
+        for (i, (id, n)) in leftover.enumerated() { dropItem(id, n, at: CGPoint(x: center(x, y).x + CGFloat(i) * 18, y: center(x, y).y)) }
+        say(leftover.isEmpty ? text : text + "\nYOUR BAG IS FULL! ITEMS DROPPED - MAKE ROOM AND WALK OVER THEM")
         if r.hidesLadder {
             cells[idx(x, y)] = .down
             let l = pixelSprite(MineArt.ladder(down: true), scale: 2)
@@ -315,6 +319,37 @@ final class MineScene: BaseScene {
             Sound.play("Glass", volume: 0.4)
         }
         refreshInfo()
+    }
+
+    // MARK: Dropped items (bag full)
+
+    private var groundItems: [(node: SKSpriteNode, id: String, count: Int)] = []
+
+    private func dropItem(_ id: String, _ n: Int, at p: CGPoint) {
+        let s = pixelSprite(GoodArt.icon(id), scale: 2)
+        s.position = p
+        s.zPosition = 6
+        s.run(.repeatForever(.sequence([.moveBy(x: 0, y: 4, duration: 0.5), .moveBy(x: 0, y: -4, duration: 0.5)])))
+        let c = PixelLabel("×\(n)", scale: 1.5, color: .white)
+        c.position = CGPoint(x: 0, y: -18)
+        s.addChild(c)
+        addChild(s)
+        groundItems.append((s, id, n))
+    }
+
+    private func pickUpDrops() {
+        for i in groundItems.indices.reversed() {
+            let d = groundItems[i]
+            guard hypot(d.node.position.x - pos.x, d.node.position.y - pos.y) < 30 else { continue }
+            let got = Game.shared.save.add(d.id, d.count)
+            _ = SaveData.takeOverflow()
+            guard got > 0 else { continue }
+            if got == d.count { d.node.removeFromParent(); groundItems.remove(at: i) }
+            else { groundItems[i].count -= got; (d.node.children.first as? PixelLabel)?.text = "×\(groundItems[i].count)" }
+            say("+\(got) \((Good.byID[d.id]?.name ?? d.id).uppercased())")
+            Sound.play("Pop", volume: 0.3)
+            refreshInfo()
+        }
     }
 
     override func keyPressed(_ key: UInt16) {

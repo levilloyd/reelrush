@@ -588,7 +588,7 @@ enum Key {
     static let w: UInt16 = 13, a: UInt16 = 0, s: UInt16 = 1, d: UInt16 = 2
     static let e: UInt16 = 14, q: UInt16 = 12, j: UInt16 = 38, m: UInt16 = 46
     static let one: UInt16 = 18, two: UInt16 = 19, three: UInt16 = 20, four: UInt16 = 21, five: UInt16 = 23
-    static let six: UInt16 = 22, seven: UInt16 = 26, g: UInt16 = 5, x: UInt16 = 7, c: UInt16 = 8, i: UInt16 = 34, p: UInt16 = 35, y: UInt16 = 16, n: UInt16 = 45, backspace: UInt16 = 51, f: UInt16 = 3, t: UInt16 = 17
+    static let six: UInt16 = 22, seven: UInt16 = 26, g: UInt16 = 5, x: UInt16 = 7, c: UInt16 = 8, i: UInt16 = 34, p: UInt16 = 35, y: UInt16 = 16, n: UInt16 = 45, backspace: UInt16 = 51, f: UInt16 = 3, t: UInt16 = 17, h: UInt16 = 4
     static let numbers: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28]
 }
 

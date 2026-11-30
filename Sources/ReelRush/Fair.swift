@@ -9,6 +9,7 @@ final class FairScene: BaseScene {
     private var booth = 0
     /// Set when you walk into one booth's tent in town: that game opens directly and you head back to town after.
     private var directBooth: Int?
+    private var enteredAt = Date()
 
     static func booth(_ i: Int) -> FairScene {
         let f = FairScene(size: Game.sceneSize)
@@ -39,6 +40,7 @@ final class FairScene: BaseScene {
 
     override func sceneDidAppear() {
         Music.shared.play(.fair)
+        enteredAt = Date()
         guard !built else { return }
         built = true
         backgroundColor = PColor(0x1E2A4A).ns
@@ -86,9 +88,15 @@ final class FairScene: BaseScene {
         return save.coins < before
     }
 
+    /// Back to town: the time you spent at the fair passes on the clock too.
+    private func leave() {
+        _ = Game.shared.save.advance(seconds: min(Date().timeIntervalSince(enteredAt), 600))
+        Game.shared.showMap()
+    }
+
     /// Done with a game: back to town when you came from a tent, otherwise back to the booth list.
     private func showHub() {
-        if directBooth != nil { Game.shared.showMap(); return }
+        if directBooth != nil { leave(); return }
         mode = .hub
         layer.removeAllChildren()
         refreshTokens()
@@ -426,12 +434,12 @@ final class FairScene: BaseScene {
     override func keyPressed(_ key: UInt16) {
         let act = key == Key.space || key == Key.ret || key == Key.enter
         if key == Key.esc {
-            if mode == .hub { Game.shared.showMap() } else if !spinning { showHub() }
+            if mode == .hub { leave() } else if !spinning { showHub() }
             return
         }
         switch mode {
         case .hub where directBooth != nil:
-            if act { Game.shared.showMap() }
+            if act { leave() }
         case .hub:
             if key == Key.left || key == Key.a { booth = (booth + Booth.allCases.count - 1) % Booth.allCases.count; showHub() }
             if key == Key.right || key == Key.d { booth = (booth + 1) % Booth.allCases.count; showHub() }
